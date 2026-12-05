@@ -1,4 +1,4 @@
-# The Recipe Book
+# Chungus Delights
 
 A small static recipe site: family recipes, our own, and ones saved from videos.
 

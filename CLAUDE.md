@@ -1,4 +1,4 @@
-# The Recipe Book
+# Chungus Delights
 
 A static recipe website served by GitHub Pages from the root of `main`. No framework, no dependencies.
 Adding a recipe means adding one JSON file, running the build, and pushing.

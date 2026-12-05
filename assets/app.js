@@ -1,4 +1,4 @@
-// The Recipe Book. One page, two views: the home list (no hash) and a recipe (#recipe-id).
+// Chungus Delights. One page, two views: the home list (no hash) and a recipe (#recipe-id).
 // Data comes from book.json, which tools/build.py bundles from recipes/*.json.
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -389,7 +389,7 @@
   });
 
   fetch('book.json').then((res) => { if (!res.ok) throw new Error(res.status); return res.json(); }).then((d) => {
-    site = Object.assign({ title: 'The Recipe Book', tagline: '' }, d.site);
+    site = Object.assign({ title: 'Chungus Delights', tagline: '' }, d.site);
     book = Array.isArray(d.recipes) ? d.recipes : [];
     brand.textContent = site.title;
     foot.textContent = site.footer || '';
