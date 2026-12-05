@@ -42,6 +42,7 @@ Adding a recipe means adding one JSON file, running the build, and pushing.
   "kind": "family",
   "meal": ["breakfast"],
   "tags": ["quick", "kids"],
+  "accent": "#a16207",
   "serves": 4,
   "time": { "active": 20, "total": 25 },
   "source": { "name": "Grandma Rose" },
@@ -73,6 +74,7 @@ Field notes:
 - `id`: lowercase words joined by hyphens, identical to the file name. It is the recipe's URL (`/#sunday-pancakes`), so don't change it once shared.
 - `kind`: `family`, `personal`, `video`, `web` or `book`.
 - `meal`: one or more of `breakfast`, `lunch`, `dinner`, `side`, `snack`, `dessert`, `baking`, `drink`, `sauce`. These drive the filters and the random-meal buttons, so tag main dishes with the meals they suit.
+- `accent`: optional hex colour that fits the dish (amber for pancakes, deep red for chili, herb green for pesto). It colours the recipe's card edge, plan strip and step numbers. White text sits on it, so it must be deep enough; the build rejects shades that are too light. The site itself is blue and green, so avoid those for accents unless the dish really is. Leave it out to use the site blue.
 - `time`: minutes. `total` includes waiting (marinating, proving, chilling). "Under 45 min" uses `total`.
 - `source`: any of `name`, `title`, `url`, `video` (YouTube video id), `published` (date). For a video, set `video` so steps can link to timestamps.
 - `facts`: optional. Overrides the default time facts beside the title. Keep to three short entries.

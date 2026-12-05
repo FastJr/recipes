@@ -19,6 +19,15 @@ KINDS = {"family", "personal", "video", "web", "book"}
 RESERVED = {"settings", "sidebar", "customize", "upgrade", "downloads"}
 
 
+def contrast_on_white(hex_colour):
+    """WCAG contrast ratio of white text on the given colour."""
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+    return 1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05)
+
+
 def check(path, r, problems):
     def bad(msg):
         problems.append(f"{path.name}: {msg}")
@@ -47,6 +56,12 @@ def check(path, r, problems):
     t = r.get("time")
     if t is not None and not (isinstance(t, dict) and isinstance(t.get("total"), (int, float))):
         bad("time must look like {\"active\": 20, \"total\": 45} (minutes)")
+    accent = r.get("accent")
+    if accent is not None:
+        if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            bad("accent must be a hex colour like #c2410c")
+        elif contrast_on_white(accent) < 4.5:
+            bad(f"accent {accent} is too light for white text on it; pick a deeper shade")
     if r.get("image") and not (ROOT / r["image"]).is_file():
         bad(f"image '{r['image']}' not found")
 

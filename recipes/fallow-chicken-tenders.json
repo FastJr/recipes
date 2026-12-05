@@ -14,6 +14,7 @@
     "dip",
     "make ahead"
   ],
+  "accent": "#c2410c",
   "serves": 4,
   "time": {
     "active": 75,

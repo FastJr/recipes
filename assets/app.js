@@ -83,6 +83,8 @@
   const current = () => book.find((r) => r.id === hashId());
   const mealsPresent = () => MEALS.filter((m) => book.some((r) => (r.meal || []).includes(m)));
   const saveFavs = () => store.set('rb-favs', [...favs]);
+  // A recipe's own accent colour, only if it is a plain hex value.
+  const accent = (r) => (/^#[0-9a-f]{6}$/i.test(r.accent || '') ? r.accent : '');
 
   function matches() {
     const term = filt.q.trim().toLowerCase();
@@ -113,14 +115,15 @@
   // ---------- home ----------
   function drawHome() {
     document.title = site.title;
+    app.style.removeProperty('--accent');
     const meals = mealsPresent();
     app.innerHTML = `
     <section class="band hero"><div class="wrap hero-g">
-      <div><h1>${esc(site.title)}</h1><p>${esc(site.tagline)}</p></div>
-      <div class="spin"><h2>What should I make?</h2><div class="spin-b">
-        <button type="button" class="btn gold" data-rand="">Surprise me</button>
+      <div><h1>What should I make?</h1>${site.tagline ? `<p>${esc(site.tagline)}</p>` : ''}</div>
+      <div class="spin-b">
+        <button type="button" class="btn go" data-rand="">Surprise me</button>
         ${meals.map((m) => `<button type="button" class="btn ghost" data-rand="${m}">${cap(m)}</button>`).join('')}
-      </div></div>
+      </div>
     </div></section>
     <section class="band"><div class="wrap">
       <div class="filters" id="filters"></div>
@@ -139,10 +142,12 @@
       `<button type="button" class="chip" data-${attr}="${val}" aria-pressed="${on}">${esc(label)}${count != null ? ` <small>${count}</small>` : ''}</button>`;
     const kinds = Object.keys(KINDS).filter((k) => book.some((r) => r.kind === k));
     const hasQuick = book.some((r) => r.time && r.time.total <= QUICK);
+    const kept = [...el.querySelectorAll('.frow')].map((row) => row.scrollLeft);
     el.innerHTML =
+      '<div class="frow">' +
       chip('meal', '', 'All', !filt.meal, book.length) +
       mealsPresent().map((m) => chip('meal', m, cap(m), filt.meal === m, n((r) => (r.meal || []).includes(m)))).join('') +
-      '<span class="gap"></span>' +
+      '</div><div class="frow">' +
       (kinds.length > 1 ? kinds.map((k) => chip('kind', k, KINDS[k], filt.kind === k, n((r) => r.kind === k))).join('') : '') +
       (hasQuick ? chip('quick', '1', `Under ${QUICK} min`, filt.quick) : '') +
       chip('fav', '1', 'Favorites', filt.fav, favs.size) +
@@ -150,12 +155,13 @@
         <option value="new"${filt.sort === 'new' ? ' selected' : ''}>Newest first</option>
         <option value="az"${filt.sort === 'az' ? ' selected' : ''}>A to Z</option>
         <option value="quick"${filt.sort === 'quick' ? ' selected' : ''}>Quickest first</option>
-      </select>`;
+      </select></div>`;
+    el.querySelectorAll('.frow').forEach((row, i) => { row.scrollLeft = kept[i] || 0; });
   }
 
   function card(r) {
     const t = r.time || {};
-    return `<article class="card">
+    return `<article class="card"${accent(r) ? ` style="--accent:${accent(r)}"` : ''}>
       ${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : ''}
       <button type="button" class="fav" data-fav="${esc(r.id)}" aria-pressed="${favs.has(r.id)}" aria-label="Favorite ${esc(r.title)}">${heart}</button>
       <div class="card-b">
@@ -198,6 +204,7 @@
 
   function drawRecipe(r) {
     document.title = `${r.title} · ${site.title}`;
+    accent(r) ? app.style.setProperty('--accent', accent(r)) : app.style.removeProperty('--accent');
     const s = st(r.id), base = r.serves || 4, serves = s.serves || base, k = serves / base;
     const video = r.source && r.source.video ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(r.source.video) : '';
     const sizes = [...new Set([base / 2, base, base * 1.5, base * 2].map(Math.round))].filter((n) => n > 0);
