@@ -81,6 +81,7 @@ Field notes:
 - `plan`: optional. Only for recipes spread over stages or days. Each item is `[big time, short label]`.
 - `groups`: one group with `"name": ""` for a simple recipe, or a group per component.
 - Ingredient amounts are `[number, "unit"]`. Units the site understands: `g`, `kg`, `ml`, `L`, `oz`, `lb`, `qt`, `cup`, `tbsp`, `tsp`. Any other unit is treated as a countable noun and pluralised (`[2, "small clove"]`). Use `""` when the item name already carries the noun. Add `"fixed": true` to amounts that should not scale with servings (frying oil).
+- `subs`: optional list of short swap suggestions on an ingredient (`["ground beef", "ground chicken"]`). Readers can swap or leave out any ingredient on their own device; these just become one-tap picks. Only suggest swaps that work at the same amount.
 - Steps: `timer` is minutes and adds a countdown button. `t` is seconds into the source video and adds a "Watch at" link.
 - `notes`: optional `[heading, text]` pairs shown under the method.
 

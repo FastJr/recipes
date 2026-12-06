@@ -140,8 +140,10 @@ h1 { font-size: clamp(30px, 4.6vw, 52px); line-height: 1.05; letter-spacing: -.0
 .est { font-size: 14px; color: var(--soft); margin: 0 0 6px; line-height: 1.45; }
 .ing h3 { font-size: 17px; margin: 18px 0 6px; font-weight: 800; }
 .ing ul { list-style: none; margin: 0; padding: 0; }
-.ing li label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
-.ing li:last-child label { border-bottom: 0; }
+.ing li { border-bottom: 1px solid var(--line); }
+.ing li:last-child { border-bottom: 0; }
+.irow { display: flex; gap: 6px; align-items: flex-start; }
+.ing li label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; cursor: pointer; }
 input[type=checkbox] { appearance: none; flex: none; width: 22px; height: 22px; margin: 1px 0 0; border: 2px solid var(--soft); border-radius: 6px; background: var(--bg); cursor: pointer; display: grid; place-content: center; }
 input[type=checkbox]:checked { background: var(--green); border-color: var(--green); }
 input[type=checkbox]:checked::after { content: ""; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 3px 3px; transform: translateY(-2px) rotate(-45deg); }
@@ -150,6 +152,28 @@ input[type=checkbox]:checked::after { content: ""; width: 10px; height: 6px; bor
 .note { color: var(--soft); font-size: 14px; }
 .said { display: inline-block; font-size: 13px; font-weight: 600; background: light-dark(#d6f0e2, #1d4a35); color: light-dark(#0f5132, #b6f0cf); border-radius: 5px; padding: 0 6px; margin-left: 4px; white-space: nowrap; }
 .copy-list { margin: 10px 0 12px; width: 100%; }
+
+/* Ingredient swaps: per-device, shown in place of the original. */
+.swap { flex: none; min-height: 36px; margin-top: 1px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--soft); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.swap:hover, .swap[aria-expanded=true] { border-color: var(--line); color: var(--blue-text); }
+.swapped .swap { background: var(--accent); color: #fff; }
+.swapped .swap:hover { border-color: transparent; color: #fff; filter: brightness(1.1); }
+.subtag { display: inline-block; font-size: 13px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+.subtag::before { content: "↺ "; }
+.gone { color: var(--soft); text-decoration: line-through; }
+.swaps-on { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 10px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.45; }
+.swaps-on p { margin: 0; flex: 1 1 14em; }
+.swaps-on .btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.swap-ed { margin: 0 0 12px 32px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); display: grid; gap: 6px; }
+.swap-ed label { font-size: 14px; font-weight: 600; }
+.swap-ed label small { font-weight: 400; color: var(--soft); }
+.swap-ed input[type=text] { font: inherit; font-size: 16px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; width: 100%; box-sizing: border-box; }
+.swap-ed input[aria-invalid=true] { border-color: #c2410c; }
+.swap-ed .ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.swap-ed .chip { font-size: 14px; white-space: normal; text-align: left; }
+.swap-ed .hint { margin: 2px 0 4px; font-size: 13px; color: var(--soft); line-height: 1.4; }
+.swap-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.swap-b .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
 
 .method h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; margin: 0 0 12px; font-weight: 800; }
 .method ol { list-style: none; margin: 0 0 36px; padding: 0; }
@@ -214,7 +238,7 @@ input[type=checkbox]:checked::after { content: ""; width: 10px; height: 6px; bor
 }
 
 @media print {
-  .bar, .foot, .acts, .back, .ctl, .act, .next, .tags, .copy-list, .fav { display: none !important; }
+  .bar, .foot, .acts, .back, .ctl, .act, .next, .tags, .copy-list, .fav, .swap, .swap-ed, .swaps-on .btn { display: none !important; }
   body { font-size: 12pt; }
   .band { padding: 10pt 0; }
   .plan { background: none; color: #000; border-block: 1pt solid #000; }

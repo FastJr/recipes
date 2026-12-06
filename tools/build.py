@@ -75,6 +75,9 @@ def check(path, r, problems):
                     bad(f"'{i.get('item')}': '{unit_key}' must be [number, \"unit\"]")
             if "us" in i and "m" not in i:
                 bad(f"'{i.get('item')}': has 'us' but no 'm'")
+            subs = i.get("subs")
+            if subs is not None and not (isinstance(subs, list) and all(isinstance(x, str) and x.strip() for x in subs)):
+                bad(f"'{i.get('item')}': 'subs' must be a list of short strings")
     steps = [s for p in r.get("phases") or [] for s in p.get("steps") or []]
     if not steps:
         bad("needs at least one step")

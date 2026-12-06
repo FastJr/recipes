@@ -21,6 +21,10 @@
   let site = {}, book = [];
   let units = store.get('rb-units', 'm');
   const favs = new Set(store.get('rb-favs', []));
+  // Ingredient swaps: { recipeId: { "group-item": { to, amt, out } } }. Kept in this browser only,
+  // so they never change the recipe for anyone else.
+  const subs = store.get('rb-subs', {});
+  let editing = '';       // ingredient key whose swap editor is open, on the current recipe
   const filt = { q: '', meal: '', kind: '', fav: false, quick: false, sort: 'new' };
   const state = {};       // per-recipe: servings, ticked ingredients, done steps
   const timers = {};      // key -> { end, done }
@@ -83,6 +87,23 @@
   const current = () => book.find((r) => r.id === hashId());
   const mealsPresent = () => MEALS.filter((m) => book.some((r) => (r.meal || []).includes(m)));
   const saveFavs = () => store.set('rb-favs', [...favs]);
+  const subsFor = (id) => (subs[id] && typeof subs[id] === 'object' ? subs[id] : {});
+  // A swap only applies while the ingredient at that spot is still the one it was made for,
+  // so editing a recipe later can't attach an old swap to a different ingredient.
+  const subOf = (id, key, item) => { const x = subsFor(id)[key]; return x && x.of === item && (x.out || x.to) ? x : null; };
+  function setSub(id, key, val) {
+    const all = Object.assign({}, subsFor(id));
+    if (val) all[key] = val; else delete all[key];
+    if (Object.keys(all).length) subs[id] = all; else delete subs[id];
+    store.set('rb-subs', subs);
+  }
+  // The amount and name an ingredient shows, after any swap. Returns null when it is left out.
+  function shown(r, i, key, k) {
+    const base = amt(units === 'us' && i.us ? i.us : i.m, i.fixed ? 1 : k), sub = subOf(r.id, key, i.item);
+    if (!sub) return { text: base, item: i.item, note: i.note };
+    if (sub.out) return null;
+    return { text: sub.amt || base, item: sub.to, was: i.item };
+  }
   // A recipe's own accent colour, only if it is a plain hex value.
   const accent = (r) => (/^#[0-9a-f]{6}$/i.test(r.accent || '') ? r.accent : '');
 
@@ -211,6 +232,7 @@
     const t = r.time || {};
     const facts = [['Serves', String(serves)], ...(r.facts || (t.total == null ? [] : t.active == null || t.active === t.total ? [['Time', mins(t.total)]] : [['Hands-on', mins(t.active)], ['Total', mins(t.total)]]))];
     const meal = (r.meal || [])[0];
+    const swapCount = (r.groups || []).reduce((c, g, gi) => c + g.items.filter((i, ii) => subOf(r.id, gi + '-' + ii, i.item)).length, 0);
     let n = 0;
 
     app.innerHTML = `
@@ -241,9 +263,15 @@
           <div><span class="lab" id="l-u">Units</span><div class="seg" role="group" aria-labelledby="l-u"><button type="button" data-units="m" aria-pressed="${units === 'm'}">Metric</button><button type="button" data-units="us" aria-pressed="${units === 'us'}">US</button></div></div>
         </div>
         ${r.estNote ? `<p class="est">${esc(r.estNote)}</p>` : ''}
+        ${swapCount ? `<div class="swaps-on" role="status"><p><b>${swapCount} ${swapCount === 1 ? 'swap' : 'swaps'}</b> saved on this device only. The steps still use the original names.</p><button type="button" class="btn line" data-swap-clear="1">Undo all swaps</button></div>` : ''}
         ${(r.groups || []).map((g, gi) => `${g.name ? `<h3>${esc(g.name)}</h3>` : ''}<ul>${g.items.map((i, ii) => {
-          const key = gi + '-' + ii, text = amt(units === 'us' && i.us ? i.us : i.m, i.fixed ? 1 : k);
-          return `<li><label><input type="checkbox" id="g-${key}" data-got="${key}"${s.got.has(key) ? ' checked' : ''}><span>${text ? `<span class="amt">${esc(text)}</span> ` : ''}${esc(i.item)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ''}${i.said ? '<span class="said">in video</span>' : ''}</span></label></li>`;
+          const key = gi + '-' + ii, v = shown(r, i, key, k), sub = subOf(r.id, key, i.item);
+          const body = !v
+            ? `<span class="gone">${esc(i.item)}</span> <span class="subtag">left out</span>`
+            : `${v.text ? `<span class="amt">${esc(v.text)}</span> ` : ''}${esc(v.item)}${v.note ? ` <span class="note">${esc(v.note)}</span>` : ''}${!sub && i.said ? '<span class="said">in video</span>' : ''}${v.was ? ` <span class="subtag">instead of ${esc(v.was)}</span>` : ''}`;
+          return `<li class="${sub ? 'swapped' : ''}"><div class="irow"><label><input type="checkbox" id="g-${key}" data-got="${key}"${s.got.has(key) ? ' checked' : ''}${v ? '' : ' disabled'}><span>${body}</span></label>
+            <button type="button" class="swap" data-swap="${key}" aria-expanded="${editing === key}" aria-label="${sub ? 'Change swap for' : 'Swap'} ${esc(i.item)}">${sub ? 'Swapped' : 'Swap'}</button></div>
+            ${editing === key ? swapEditor(r, i, key, k, sub) : ''}</li>`;
         }).join('')}</ul>`).join('')}
         <button type="button" class="btn line copy-list" data-copy="list">Copy shopping list</button>
       </aside>
@@ -266,16 +294,60 @@
     paintTimers();
   }
 
+  // The inline form under an ingredient for swapping it or leaving it out.
+  function swapEditor(r, i, key, k, sub) {
+    const base = amt(units === 'us' && i.us ? i.us : i.m, i.fixed ? 1 : k);
+    const ideas = (Array.isArray(i.subs) ? i.subs : []).filter((x) => typeof x === 'string' && x.trim());
+    return `<div class="swap-ed">
+      <label for="sw-to">Use instead of ${esc(i.item)}</label>
+      <input id="sw-to" type="text" autocomplete="off" maxlength="80" value="${esc(sub && sub.to ? sub.to : '')}" placeholder="e.g. ground beef">
+      ${ideas.length ? `<div class="ideas" aria-label="Suggestions">${ideas.map((x) => `<button type="button" class="chip" data-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <label for="sw-amt">Amount <small>optional</small></label>
+      <input id="sw-amt" type="text" autocomplete="off" maxlength="30" value="${esc(sub && sub.amt ? sub.amt : '')}" placeholder="${base ? esc(base) + ', as the recipe says' : 'as the recipe says'}">
+      <p class="hint">Only you see this, on this device. Leave the amount blank to keep the recipe's, which still scales with servings.</p>
+      <div class="swap-b">
+        <button type="button" class="btn go" data-swap-save="${key}">Swap</button>
+        <button type="button" class="btn line" data-swap-out="${key}">Leave it out</button>
+        ${sub ? `<button type="button" class="btn line" data-swap-reset="${key}">Use the original</button>` : ''}
+        <button type="button" class="btn line" data-swap-cancel="1">Cancel</button>
+      </div>
+    </div>`;
+  }
+
+  // Redraw the recipe without the ingredient panel jumping back to the top, then put focus somewhere sensible.
+  function redraw(r, focus) {
+    const pane = $('.ing'), y = pane ? pane.scrollTop : 0;
+    drawRecipe(r);
+    const p2 = $('.ing');
+    if (p2) p2.scrollTop = y;
+    const el = focus && $(focus);
+    if (el) el.focus({ preventScroll: true });
+  }
+
+  function saveSwap(r, key, how) {
+    const [gi, ii] = key.split('-').map(Number), i = ((r.groups || [])[gi] || { items: [] }).items[ii];
+    if (!i) return;
+    if (how === 'out') setSub(r.id, key, { of: i.item, out: true });
+    else if (how === 'reset') setSub(r.id, key, null);
+    else {
+      const to = ($('#sw-to') || {}).value || '', am = ($('#sw-amt') || {}).value || '';
+      if (!to.trim()) { const f = $('#sw-to'); if (f) { f.focus(); f.setAttribute('aria-invalid', 'true'); } return; }
+      setSub(r.id, key, { of: i.item, to: to.trim().slice(0, 80), amt: am.trim().slice(0, 30) });
+    }
+    editing = '';
+    redraw(r, `[data-swap="${key}"]`);
+  }
+
   function shoppingList(r) {
     const s = st(r.id), k = (s.serves || r.serves || 4) / (r.serves || 4);
     const lines = [`${r.title} (serves ${s.serves || r.serves || 4})`];
-    for (const g of r.groups || []) {
+    (r.groups || []).forEach((g, gi) => {
       lines.push('', g.name || 'Ingredients');
-      for (const i of g.items) {
-        const text = amt(units === 'us' && i.us ? i.us : i.m, i.fixed ? 1 : k);
-        lines.push('- ' + (text ? text + ' ' : '') + i.item);
-      }
-    }
+      g.items.forEach((i, ii) => {
+        const v = shown(r, i, gi + '-' + ii, k);
+        if (v) lines.push('- ' + (v.text ? v.text + ' ' : '') + v.item);
+      });
+    });
     return lines.join('\n');
   }
 
@@ -316,6 +388,7 @@
   // ---------- routing and events ----------
   function route(restore) {
     const r = current();
+    editing = '';
     if (r) { drawRecipe(r); scrollTo(0, 0); }
     else { drawHome(); scrollTo(0, restore ? homeY : 0); }
   }
@@ -333,6 +406,13 @@
     if (!b) return;
     const d = b.dataset, r = current();
     if (d.rand != null) random(d.rand);
+    else if (d.swap && r) { editing = editing === d.swap ? '' : d.swap; redraw(r, editing ? '#sw-to' : `[data-swap="${d.swap}"]`); }
+    else if (d.pick && r) { const f = $('#sw-to'); if (f) { f.value = d.pick; f.removeAttribute('aria-invalid'); f.focus(); } }
+    else if (d.swapSave && r) saveSwap(r, d.swapSave, 'to');
+    else if (d.swapOut && r) saveSwap(r, d.swapOut, 'out');
+    else if (d.swapReset && r) saveSwap(r, d.swapReset, 'reset');
+    else if (d.swapCancel && r) { const key = editing; editing = ''; redraw(r, `[data-swap="${key}"]`); }
+    else if (d.swapClear && r) { delete subs[r.id]; store.set('rb-subs', subs); editing = ''; redraw(r, '.ing'); }
     else if (d.meal != null) { filt.meal = d.meal; drawFilters(); drawList(); }
     else if (d.kind != null) { filt.kind = filt.kind === d.kind ? '' : d.kind; drawFilters(); drawList(); }
     else if (d.quick) { filt.quick = !filt.quick; drawFilters(); drawList(); }
@@ -378,6 +458,15 @@
       c.checked ? s.done.add(c.dataset.done) : s.done.delete(c.dataset.done);
       c.closest('.step').classList.toggle('done', c.checked);
     }
+  });
+
+  // Enter saves a swap, Escape closes the editor.
+  document.addEventListener('keydown', (e) => {
+    if (!e.target.closest || !e.target.closest('.swap-ed')) return;
+    const r = current();
+    if (!r || !editing) return;
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveSwap(r, editing, 'to'); }
+    else if (e.key === 'Escape') { const key = editing; editing = ''; redraw(r, `[data-swap="${key}"]`); }
   });
 
   q.addEventListener('input', () => {
