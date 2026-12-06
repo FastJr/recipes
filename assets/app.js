@@ -27,8 +27,13 @@
   let editing = '';       // ingredient key whose swap editor is open, on the current recipe
   const filt = { q: '', meal: '', kind: '', fav: false, quick: false, sort: 'new' };
   const state = {};       // per-recipe: servings, ticked ingredients, done steps
-  const timers = {};      // key -> { end, done }
-  let homeY = 0, lastRandom = '', wake = null, audio = null;
+  // Timers survive reloads: key "recipe:step" -> { rid, n, label, rtitle, dur, end, left, done } (ms).
+  // Running: end is set. Paused: end is 0 and left holds what remains. Done: done is true.
+  const timers = (() => { const t = store.get('rb-timers', {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; })();
+  const ringing = {};     // key -> time to stop repeating the alarm (in memory only)
+  let homeY = 0, lastRandom = '', wake = null, audio = null, baseTitle = '', back = null, pendingStep = 0;
+  const STAGES = { prep: 'Prep', cook: 'Cook', finish: 'Finish' };
+  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   // ---------- formatting ----------
   const FR = [[0, ''], [.125, '⅛'], [.25, '¼'], [1 / 3, '⅓'], [.5, '½'], [2 / 3, '⅔'], [.75, '¾'], [1, '']];
@@ -70,7 +75,11 @@
     const d = Math.floor(m / 1440), h = Math.round((m % 1440) / 60);
     return d + (d > 1 ? ' days' : ' day') + (h ? ' ' + h + ' h' : '');
   };
-  const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const clock = (s) => {
+    s = Math.max(0, Math.ceil(s));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + sec : m + ':' + sec;
+  };
   const day = (s) => {
     const [y, m, d] = String(s).split('-').map(Number);
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -106,6 +115,20 @@
   }
   // A recipe's own accent colour, only if it is a plain hex value.
   const accent = (r) => (/^#[0-9a-f]{6}$/i.test(r.accent || '') ? r.accent : '');
+  const gid = (g) => (g && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.id || '') ? g.id : '');
+  // "Chili spice mix" reads as "chili spice mix" mid-sentence; leave names like "BBQ rub" alone.
+  const midSentence = (name) => (/^[A-Z][^A-Z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
+  // Escape recipe text, then turn [[group-id]] or [[group-id|words]] into a button that jumps to that group.
+  function rich(r, text) {
+    return esc(text).replace(/\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, (m, id, words) => {
+      const g = (r.groups || []).find((x) => gid(x) === id);
+      if (!g) return words || '';
+      return `<button type="button" class="ref" data-ref="${id}">${words || esc(midSentence(g.name))}</button>`;
+    });
+  }
+  const tipsHtml = (r, tips) => (Array.isArray(tips) ? tips : [])
+    .filter((t) => Array.isArray(t) && t.length === 2)
+    .map((t) => `<details class="tip"><summary>${esc(t[0])}</summary><p>${rich(r, t[1])}</p></details>`).join('');
 
   function matches() {
     const term = filt.q.trim().toLowerCase();
@@ -135,7 +158,7 @@
 
   // ---------- home ----------
   function drawHome() {
-    document.title = site.title;
+    baseTitle = document.title = site.title;
     app.style.removeProperty('--accent');
     const meals = mealsPresent();
     app.innerHTML = `
@@ -224,7 +247,7 @@
   }
 
   function drawRecipe(r) {
-    document.title = `${r.title} · ${site.title}`;
+    baseTitle = document.title = `${r.title} · ${site.title}`;
     accent(r) ? app.style.setProperty('--accent', accent(r)) : app.style.removeProperty('--accent');
     const s = st(r.id), base = r.serves || 4, serves = s.serves || base, k = serves / base;
     const video = r.source && r.source.video ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(r.source.video) : '';
@@ -264,7 +287,7 @@
         </div>
         ${r.estNote ? `<p class="est">${esc(r.estNote)}</p>` : ''}
         ${swapCount ? `<div class="swaps-on" role="status"><p><b>${swapCount} ${swapCount === 1 ? 'swap' : 'swaps'}</b> saved on this device only. The steps still use the original names.</p><button type="button" class="btn line" data-swap-clear="1">Undo all swaps</button></div>` : ''}
-        ${(r.groups || []).map((g, gi) => `${g.name ? `<h3>${esc(g.name)}</h3>` : ''}<ul>${g.items.map((i, ii) => {
+        ${(r.groups || []).map((g, gi) => `<div class="grp${g.mix ? ' mix' : ''}"${gid(g) ? ` id="grp-${gid(g)}"` : ''}>${g.name ? `<h3>${esc(g.name)}${g.mix ? ' <span class="mixtag">Mix in a bowl</span>' : ''}</h3>` : ''}<ul>${g.items.map((i, ii) => {
           const key = gi + '-' + ii, v = shown(r, i, key, k), sub = subOf(r.id, key, i.item);
           const body = !v
             ? `<span class="gone">${esc(i.item)}</span> <span class="subtag">left out</span>`
@@ -272,22 +295,23 @@
           return `<li class="${sub ? 'swapped' : ''}"><div class="irow"><label><input type="checkbox" id="g-${key}" data-got="${key}"${s.got.has(key) ? ' checked' : ''}${v ? '' : ' disabled'}><span>${body}</span></label>
             <button type="button" class="swap" data-swap="${key}" aria-expanded="${editing === key}" aria-label="${sub ? 'Change swap for' : 'Swap'} ${esc(i.item)}">${sub ? 'Swapped' : 'Swap'}</button></div>
             ${editing === key ? swapEditor(r, i, key, k, sub) : ''}</li>`;
-        }).join('')}</ul>`).join('')}
+        }).join('')}</ul>${tipsHtml(r, g.tips)}</div>`).join('')}
         <button type="button" class="btn line copy-list" data-copy="list">Copy shopping list</button>
       </aside>
-      <div class="method">${(r.phases || []).map((p) => `${p.name ? `<h2>${esc(p.name)}</h2>` : ''}<ol>${p.steps.map((x) => {
+      <div class="method">${(r.phases || []).map((p) => { const name = p.name || STAGES[p.stage] || ''; return `${name ? `<h2 class="stage">${esc(name)}</h2>` : ''}<ol>${p.steps.map((x) => {
         n++;
         const key = String(n), done = s.done.has(key), tk = r.id + ':' + key;
-        return `<li class="step${done ? ' done' : ''}"><span class="num" aria-hidden="true">${n}</span><div>
-          <h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>
+        return `<li class="step${done ? ' done' : ''}" id="step-${n}"><span class="num" aria-hidden="true">${n}</span><div>
+          <h3>${esc(x.title)}</h3><p>${rich(r, x.text)}</p>
+          ${tipsHtml(r, x.tips)}
           <div class="act">
-            ${x.timer ? `<button type="button" class="timer" data-timer="${esc(tk)}" data-mins="${Number(x.timer)}"></button>` : ''}
+            ${Number(x.timer) > 0 ? `<div class="tmr" data-tk="${esc(tk)}" data-mins="${Number(x.timer)}" data-label="${esc(x.title)}" data-n="${n}"></div>` : ''}
             ${video && x.t != null ? `<a class="watch" href="${video}&t=${Number(x.t) | 0}s" rel="noopener">Watch at ${clock(Number(x.t) | 0)}</a>` : ''}
             <label><input type="checkbox" id="d-${key}" data-done="${key}"${done ? ' checked' : ''}> Done</label>
           </div></div></li>`;
-      }).join('')}</ol>`).join('')}</div>
+      }).join('')}</ol>`; }).join('')}</div>
     </div></section>
-    ${r.notes && r.notes.length ? `<section class="band notes"><div class="wrap"><h2>Notes</h2><div class="grid">${r.notes.map((x) => `<div><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p></div>`).join('')}</div></div></section>` : ''}
+    ${r.notes && r.notes.length ? `<section class="band notes"><div class="wrap"><h2>Notes</h2><div class="grid">${r.notes.map((x) => `<div><h3>${esc(x[0])}</h3><p>${rich(r, x[1])}</p></div>`).join('')}</div></div></section>` : ''}
     ${book.length > 1 ? `<section class="band next"><span>Something else?</span>
       ${meal ? `<button type="button" class="btn line" data-rand="${meal}">Another ${esc(meal)}</button>` : ''}
       <button type="button" class="btn line" data-rand="">Surprise me</button></section>` : ''}`;
@@ -352,9 +376,17 @@
   }
 
   // ---------- timers ----------
+  const saveTimers = () => store.set('rb-timers', timers);
+  const remaining = (tm, now) => (tm.done ? 0 : tm.end ? Math.max(0, tm.end - now) : Math.max(0, tm.left || 0));
+  const tState = (tm) => (!tm ? 'idle' : tm.done ? 'done' : tm.end ? 'run' : 'pause');
+  const durLabel = (m) => (m < 60 ? frac(m) + ' min' : mins(Math.round(m)));
+
+  function audioOn() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { /* no audio */ }
+  }
   function beep() {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audioOn();
       [0, .35, .7].forEach((at) => {
         const o = audio.createOscillator(), g = audio.createGain();
         o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
@@ -363,33 +395,170 @@
         o.start(audio.currentTime + at); o.stop(audio.currentTime + at + .26);
       });
     } catch (e) { /* no audio available */ }
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) { /* fine */ }
   }
+  function askNotify() {
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) { /* fine */ }
+  }
+  function notify(tm) {
+    try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(`${tm.label}: time’s up`, { body: tm.rtitle || '' }); } catch (e) { /* fine */ }
+  }
+
+  function timerAct(act, key, box) {
+    const now = Date.now(), tm = timers[key], r = current();
+    if (act === 'start') {
+      const m = Number(box.dataset.mins);
+      if (!(m > 0)) return;
+      timers[key] = { rid: r ? r.id : '', n: Number(box.dataset.n) || 0, label: box.dataset.label || 'Timer', rtitle: r ? r.title : '', dur: m * 60000, end: now + m * 60000, left: 0, done: false };
+      audioOn(); askNotify();
+    } else if (!tm) return;
+    else if (act === 'pause' && tm.end) { tm.left = tm.end - now; tm.end = 0; }
+    else if (act === 'resume' && !tm.end && !tm.done) { tm.end = now + tm.left; tm.left = 0; audioOn(); }
+    else if (act === 'add') {
+      if (tm.done) { tm.done = false; tm.end = now + 60000; delete ringing[key]; }
+      else if (tm.end) tm.end += 60000; else tm.left += 60000;
+      tm.dur += 60000;
+    } else if (act === 'reset') { delete timers[key]; delete ringing[key]; }
+    saveTimers();
+    paintTimers();
+  }
+
+  // Controls for one timer. Compact is the bottom tray version.
+  function timerHtml(tm, mins_, compact) {
+    const st_ = tState(tm);
+    const btn = (t, label, cls) => `<button type="button" class="tb${cls ? ' ' + cls : ''}" data-t="${t}">${label}</button>`;
+    if (st_ === 'idle') return btn('start', `Start ${esc(durLabel(mins_))} timer`, 'tstart');
+    const time = `<span class="tmr-t" aria-live="off">${st_ === 'done' ? 'Time’s up' : ''}</span>`;
+    const bar = compact ? '' : '<span class="tbar" aria-hidden="true"><i></i></span>';
+    if (st_ === 'done') return `${time}${btn('add', '+1 min')}${btn('reset', compact ? '✕' : 'Done', compact ? 'tx' : '')}`;
+    return `${time}${bar}${st_ === 'run' ? btn('pause', 'Pause') : btn('resume', 'Resume', 'tgo')}${compact ? '' : btn('add', '+1 min')}${btn('reset', compact ? '✕' : 'Reset', compact ? 'tx' : '')}`;
+  }
+
+  function paintBox(box, now) {
+    const tm = timers[box.dataset.tk], state = tState(tm);
+    if (box.dataset.state !== state) {
+      const had = box.contains(document.activeElement);
+      box.dataset.state = state;
+      box.innerHTML = timerHtml(tm, Number(box.dataset.mins), box.classList.contains('tcompact'));
+      if (box.classList.contains('tcompact')) box.querySelectorAll('.tx').forEach((x) => x.setAttribute('aria-label', 'Clear ' + (tm ? tm.label : '') + ' timer'));
+      if (had) { const f = box.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+    }
+    if (!tm) return;
+    const t = box.querySelector('.tmr-t');
+    if (t && state !== 'done') t.textContent = clock(remaining(tm, now) / 1000) + (state === 'pause' ? ' paused' : '');
+    const bar = box.querySelector('.tbar i');
+    if (bar) bar.style.width = Math.min(100, 100 * (1 - remaining(tm, now) / tm.dur)) + '%';
+  }
+
+  function paintTray() {
+    const tray = $('#tray');
+    if (!tray) return;
+    const keys = Object.keys(timers);   // order started; re-sorting every tick would steal focus
+    const sig = keys.join('|');
+    if (tray.dataset.sig !== sig) {
+      tray.dataset.sig = sig;
+      tray.hidden = !keys.length;
+      tray.innerHTML = keys.map((k) => {
+        const tm = timers[k];
+        return `<div class="ti" data-tk="${esc(k)}"><button type="button" class="tlab" data-goto="${esc(k)}"><b>${esc(tm.label)}</b><small>${esc(tm.rtitle)}</small></button><div class="tmr tcompact" data-tk="${esc(k)}" data-mins="${tm.dur / 60000}"></div></div>`;
+      }).join('');
+    }
+  }
+
   function paintTimers() {
     const now = Date.now();
-    for (const el of document.querySelectorAll('[data-timer]')) {
-      const tm = timers[el.dataset.timer], m = Number(el.dataset.mins);
-      el.classList.toggle('on', !!tm && !tm.done);
-      el.classList.toggle('done', !!tm && tm.done);
-      el.textContent = !tm ? `Start ${frac(m)}-minute timer`
-        : tm.done ? 'Time’s up. Reset' : `${clock(Math.max(0, (tm.end - now) / 1000))} left. Cancel`;
-    }
+    paintTray();
+    document.querySelectorAll('.tmr').forEach((box) => paintBox(box, now));
+    const run = Object.values(timers).filter((tm) => tm.end && !tm.done).sort((a, b) => a.end - b.end)[0];
+    const up = Object.values(timers).some((tm) => tm.done);
+    document.title = up ? '⏰ Time’s up · ' + baseTitle : run ? clock(remaining(run, now) / 1000) + ' · ' + baseTitle : baseTitle;
   }
+
+  function goToStep(key) {
+    const tm = timers[key];
+    if (!tm) return;
+    if (current() && current().id === tm.rid) {
+      const el = document.getElementById('step-' + tm.n);
+      if (el) { el.scrollIntoView({ behavior: smooth(), block: 'center' }); flashEl(el); }
+    } else if (book.some((r) => r.id === tm.rid)) { pendingStep = tm.n; location.hash = tm.rid; }
+  }
+
+  // Ring a finished timer every few seconds for a minute, or until it is dismissed.
+  // A timer that finished while the page was closed just shows as done, silently.
   setInterval(() => {
     const now = Date.now();
-    let live = false;
+    let changed = false;
     for (const key in timers) {
       const tm = timers[key];
-      if (!tm.done && now >= tm.end) { tm.done = true; beep(); }
-      live = true;
+      if (!tm.done && tm.end && now >= tm.end) {
+        tm.done = true; changed = true;
+        if (now - tm.end < 120000) { ringing[key] = { until: now + 60000, last: 0 }; notify(tm); }
+      }
+      const ring = ringing[key];
+      if (ring && tm.done && now < ring.until && now - ring.last >= 5000) { ring.last = now; beep(); }
+      else if (ring && now >= ring.until) delete ringing[key];
     }
-    if (live) paintTimers();
+    if (changed) saveTimers();
+    if (Object.keys(timers).length || document.querySelector('.tmr[data-state]:not([data-state=idle])')) paintTimers();
   }, 500);
+
+  // ---------- jumping to an ingredient group and back ----------
+  function flashEl(el) {
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+  }
+  function jumpTo(id, btn) {
+    const target = document.getElementById('grp-' + id);
+    if (!target) return;
+    const rect = target.getBoundingClientRect(), pane = $('.ing'), step = btn.closest('.step');
+    const box = pane ? pane.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    flashEl(target);
+    // Already in view (often true for the sticky ingredient panel on wide screens): just highlight it.
+    if (rect.top >= Math.max(0, box.top) && rect.bottom <= Math.min(innerHeight, box.bottom)) return;
+    back = { y: scrollY, paneY: pane ? pane.scrollTop : 0, ref: [...document.querySelectorAll('.ref')].indexOf(btn), down: rect.top < 0, label: step ? 'Back to step ' + step.id.slice(5) : 'Back', armed: false, moved: false };
+    target.scrollIntoView({ behavior: smooth(), block: 'start' });
+    showBack();
+    setTimeout(() => { if (back) { back.armed = true; back.moved = Math.abs(scrollY - back.y) > 60; } }, 900);
+  }
+  function showBack() {
+    const b = $('#goback');
+    if (!b || !back) return;
+    b.innerHTML = `<span aria-hidden="true">${back.down ? '↓' : '↑'}</span> ${esc(back.label)}`;
+    b.hidden = false;
+  }
+  function hideBack() { back = null; const b = $('#goback'); if (b) b.hidden = true; }
+  function goBack() {
+    if (!back) return hideBack();
+    const { y, paneY, ref } = back;
+    hideBack();
+    const pane = $('.ing');
+    if (pane) pane.scrollTop = paneY;
+    scrollTo({ top: y, behavior: smooth() });
+    const btn = document.querySelectorAll('.ref')[ref];
+    if (btn) { btn.focus({ preventScroll: true }); flashEl(btn); }
+  }
+
+  // Fixed dock at the bottom of the screen: the "back" arrow above the running-timers tray.
+  (() => {
+    const dock = document.createElement('div');
+    dock.className = 'dock';
+    dock.innerHTML = '<button type="button" id="goback" class="goback" hidden></button><div id="tray" class="tray" role="region" aria-label="Running timers" hidden></div>';
+    document.body.appendChild(dock);
+  })();
 
   // ---------- routing and events ----------
   function route(restore) {
     const r = current();
     editing = '';
-    if (r) { drawRecipe(r); scrollTo(0, 0); }
+    hideBack();
+    if (r) {
+      drawRecipe(r);
+      const step = pendingStep && document.getElementById('step-' + pendingStep);
+      pendingStep = 0;
+      if (step) step.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
+    }
     else { drawHome(); scrollTo(0, restore ? homeY : 0); }
   }
 
@@ -405,7 +574,11 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset, r = current();
-    if (d.rand != null) random(d.rand);
+    if (d.t) { const box = b.closest('[data-tk]'); if (box) timerAct(d.t, box.dataset.tk, box); }
+    else if (d.goto) goToStep(d.goto);
+    else if (d.ref && r) jumpTo(d.ref, b);
+    else if (b.id === 'goback') goBack();
+    else if (d.rand != null) random(d.rand);
     else if (d.swap && r) { editing = editing === d.swap ? '' : d.swap; redraw(r, editing ? '#sw-to' : `[data-swap="${d.swap}"]`); }
     else if (d.pick && r) { const f = $('#sw-to'); if (f) { f.value = d.pick; f.removeAttribute('aria-invalid'); f.focus(); } }
     else if (d.swapSave && r) saveSwap(r, d.swapSave, 'to');
@@ -437,15 +610,6 @@
       } catch (err) { wake = null; }
       b.setAttribute('aria-pressed', String(!!wake));
     }
-    else if (d.timer) {
-      const tm = timers[d.timer];
-      if (tm) delete timers[d.timer];
-      else {
-        timers[d.timer] = { end: Date.now() + Number(d.mins) * 60000, done: false };
-        try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (err) { /* fine */ }
-      }
-      paintTimers();
-    }
   });
 
   document.addEventListener('change', (e) => {
@@ -475,7 +639,13 @@
   });
   brand.addEventListener('click', (e) => { e.preventDefault(); if (current()) location.hash = ''; else scrollTo(0, 0); });
   document.addEventListener('click', (e) => { if (e.target.closest('a.back')) { e.preventDefault(); location.hash = ''; } });
-  addEventListener('scroll', () => { if (!current()) homeY = scrollY; }, { passive: true });
+  addEventListener('scroll', () => {
+    if (!current()) homeY = scrollY;
+    if (back && back.armed && Math.abs(scrollY - back.y) < 60 && back.moved) hideBack();
+  }, { passive: true });
+  // Tips are closed drop-downs on screen; open them all for printing.
+  addEventListener('beforeprint', () => document.querySelectorAll('details.tip:not([open])').forEach((x) => { x.open = true; x.dataset.printOpen = '1'; }));
+  addEventListener('afterprint', () => document.querySelectorAll('details[data-print-open]').forEach((x) => { x.open = false; delete x.dataset.printOpen; }));
   addEventListener('hashchange', () => route(true));
   document.addEventListener('visibilitychange', async () => {
     // The browser drops the screen lock when the tab is hidden; take it again on return.

@@ -2,6 +2,7 @@
 
 A static recipe website served by GitHub Pages from the root of `main`. No framework, no dependencies.
 Adding a recipe means adding one JSON file, running the build, and pushing.
+These rules are Christian's standing preferences for every recipe. Follow them each time without being asked.
 
 ## Layout
 
@@ -13,12 +14,47 @@ Adding a recipe means adding one JSON file, running the build, and pushing.
 
 ## Adding a recipe
 
-1. Get the recipe: a YouTube transcript, pasted text, a photo of a recipe card, or dictation.
+1. Get the recipe: a YouTube transcript, pasted text, a photo of a recipe card, dictation, or one Claude wrote in chat.
    YouTube blocks plain page fetches, so for a video you need the transcript pasted in or read through a browser.
-2. Write `recipes/<id>.json` following the schema below. Check `recipes/` first so you don't add a duplicate.
-3. Run `python3 tools/build.py`. It validates every recipe and rewrites `book.json`. Fix anything it reports.
-4. Commit the recipe file and `book.json` together with a message like `Add <recipe title>`, and push to `main`.
-   The site updates a minute or so after the push.
+2. Check `recipes/` first so you don't add a duplicate.
+3. Plan it before writing JSON (see "How a recipe is built" below):
+   - which ingredients are combined in real life before they go in, and so become their own named group;
+   - which steps are prep, which are cooking, which are finishing;
+   - what is core instruction and what is a tip.
+4. Write `recipes/<id>.json` following the schema.
+5. Run `python3 tools/build.py`. It validates every recipe and rewrites `book.json`. Fix anything it reports; don't loosen the checks to get past them.
+6. Commit the recipe file and `book.json` together with a message like `Add <recipe title>`, and push to `main`.
+   The site updates a minute or so after the push. If the user gave the recipe a title, use it exactly.
+
+## How a recipe is built
+
+### Ingredient groups follow what happens in the kitchen
+
+- Ingredients that get combined before they go in (a spice rub, a marinade, a dredge, a sauce, a dressing) are their own group with a fitting name: "Chili spice mix", "Marinade", "Dry dredge", "Hot honey spices". Give each one an `id` and `"mix": true`. The site labels it "Mix in a bowl".
+- Split a group when only part of it is pre-mixed. Hot honey becomes "Hot honey" (honey, vinegar, garlic: heated in the pan) plus "Hot honey spices" (the dry spices: one bowl).
+- Other groups are named by when they're used: "Base", "For the pot", "To finish". Give a group an `id` whenever a step needs to point at it.
+- Ingredient `note` is for prep words only: "diced", "1 large can", "at room temp". Max 48 characters. Advice ("85/15 is juicier") goes in the group's `tips`.
+
+### Steps run Prep, then Cook, then Finish
+
+- Every recipe has phases with `"stage": "prep"`, `"cook"` and `"finish"`, in that order. `cook` is required; prep and finish are expected unless there is truly nothing to put in them.
+- **Prep**: everything done before heat: chopping, draining, marinating, and one step per mix group that combines it in a bowl ("Mix the spices: combine everything in the [[spice-mix]] in a small bowl.").
+- **Cook**: the active cooking.
+- **Finish**: seasoning to taste, sauces made at the end, garnish, plating, serving.
+- Rename a stage only when it reads better: `"name": "Assemble"` for a no-cook dish, `"Prep (day before)"` for a recipe spread over days.
+
+### Refer to groups by name, and link them
+
+- After a group is mixed, steps say its name instead of listing its contents again: "Stir in the [[spice-mix]]", never "stir in the chili powder, cumin, paprika…".
+- `[[group-id]]` shows the group's name (lowercased mid-sentence) as a link. `[[group-id|other words]]` shows your words instead. On the site, tapping it jumps to that group in the ingredient list, and a "Back to step N" arrow returns the reader to where they were.
+- Links work in step text, step tips, group tips and notes. The build rejects links to groups that don't exist, and mix groups that no step links to.
+
+### Core steps stay short; tips hold the extras
+
+- Step `text` is the action and what to look for: one to three sentences, max 320 characters. No "why" and no asides.
+- Reasons, troubleshooting, variations and make-ahead advice go in the step's `tips` as `["Short question or heading", "text"]`. They show as closed drop-downs inside the step. Group tips work the same way under the ingredient list.
+- Recipe-level `notes` are only for things about the whole dish: storage, food safety, regional terms.
+- Put a `timer` (minutes) on any step with a real wait: browning, simmering, baking, resting, slow cooking. Readers can pause, add a minute and reset, and timers keep running if the page reloads.
 
 ## Writing rules
 
@@ -29,7 +65,7 @@ Adding a recipe means adding one JSON file, running the build, and pushing.
 - Translate regional terms for a US kitchen and keep the original in passing where it helps (cornflour is cornstarch, rapeseed oil is canola).
 - Give temperatures in both °C and °F inside the step text.
 - Add food-safety facts the source skipped: safe internal temperatures, fridge life for anything with fresh garlic, raw egg or dairy.
-- Steps: a short imperative `title`, then `text` that says what to do, what to look for, and why when the reason helps.
+- Add `subs` (one-tap swap suggestions) to the ingredients people commonly swap, when the swap works at the same amount.
 
 ## Recipe schema
 
@@ -52,17 +88,28 @@ Adding a recipe means adding one JSON file, running the build, and pushing.
   "facts": [["Hands-on", "20 min"], ["Rest", "30 min"]],
   "plan": [{ "day": "Day before", "items": [["24 h", "Marinate"]] }],
   "groups": [
-    { "name": "Batter", "items": [
+    { "name": "Dry mix", "id": "dry-mix", "mix": true, "items": [
       { "item": "all-purpose flour", "m": [250, "g"], "us": [2, "cup"] },
+      { "item": "baking powder", "m": [2, "tsp"] },
+      { "item": "salt", "m": [0.5, "tsp"] }
+    ]},
+    { "name": "Batter", "id": "batter", "items": [
       { "item": "large eggs", "m": [2, ""] },
-      { "item": "garlic", "m": [2, "small clove"], "note": "grated" },
-      { "item": "flaky salt", "note": "to finish" }
-    ]}
+      { "item": "whole milk", "m": [300, "ml"], "us": [1.25, "cup"], "subs": ["oat milk", "buttermilk"] },
+      { "item": "butter", "m": [30, "g"], "us": [2, "tbsp"], "note": "melted" }
+    ], "tips": [["No buttermilk?", "Stir 1 tbsp lemon juice into the milk and wait 5 minutes."]] }
   ],
   "phases": [
-    { "name": "", "steps": [
-      { "title": "Mix the batter", "text": "…" },
-      { "title": "Cook", "text": "…", "timer": 3, "t": 201 }
+    { "stage": "prep", "steps": [
+      { "title": "Mix the dry ingredients", "text": "Whisk the [[dry-mix]] together in a large bowl." }
+    ]},
+    { "stage": "cook", "steps": [
+      { "title": "Make the batter", "text": "Whisk the [[batter]] ingredients, pour into the [[dry-mix]] and stir until just combined.",
+        "tips": [["Lumpy is fine", "Overmixing makes pancakes tough; a few lumps cook out."]] },
+      { "title": "Cook", "text": "Ladle onto a hot buttered pan and flip when bubbles pop on top.", "timer": 3, "t": 201 }
+    ]},
+    { "stage": "finish", "steps": [
+      { "title": "Serve", "text": "Stack and serve with butter and syrup." }
     ]}
   ],
   "notes": [["Make ahead", "…"]]
@@ -72,19 +119,20 @@ Adding a recipe means adding one JSON file, running the build, and pushing.
 Field notes:
 
 - `id`: lowercase words joined by hyphens, identical to the file name. It is the recipe's URL (`/#sunday-pancakes`), so don't change it once shared.
-- `kind`: `family`, `personal`, `video`, `web` or `book`.
+- `kind`: `family`, `personal`, `video`, `web` or `book`. A recipe Claude wrote is `personal` with `"source": { "name": "Claude" }`.
 - `meal`: one or more of `breakfast`, `lunch`, `dinner`, `side`, `snack`, `dessert`, `baking`, `drink`, `sauce`. These drive the filters and the random-meal buttons, so tag main dishes with the meals they suit.
-- `accent`: optional hex colour that fits the dish (amber for pancakes, deep red for chili, herb green for pesto). It colours the recipe's card edge, plan strip and step numbers. White text sits on it, so it must be deep enough; the build rejects shades that are too light. The site itself is blue and green, so avoid those for accents unless the dish really is. Leave it out to use the site blue.
+- `accent`: optional hex colour that fits the dish (amber for pancakes, deep red for chili, herb green for pesto). It colours the recipe's card edge, plan strip, stage rules, links and step numbers. White text sits on it, so it must be deep enough; the build rejects shades that are too light. The site itself is blue and green, so avoid those for accents unless the dish really is. Leave it out to use the site blue.
 - `time`: minutes. `total` includes waiting (marinating, proving, chilling). "Under 45 min" uses `total`.
 - `source`: any of `name`, `title`, `url`, `video` (YouTube video id), `published` (date). For a video, set `video` so steps can link to timestamps.
 - `facts`: optional. Overrides the default time facts beside the title. Keep to three short entries.
 - `plan`: optional. Only for recipes spread over stages or days. Each item is `[big time, short label]`.
-- `groups`: one group with `"name": ""` for a simple recipe, or a group per component.
-- Ingredient amounts are `[number, "unit"]`. Units the site understands: `g`, `kg`, `ml`, `L`, `oz`, `lb`, `qt`, `cup`, `tbsp`, `tsp`. Any other unit is treated as a countable noun and pluralised (`[2, "small clove"]`). Use `""` when the item name already carries the noun. Add `"fixed": true` to amounts that should not scale with servings (frying oil).
-- `subs`: optional list of short swap suggestions on an ingredient (`["ground beef", "ground chicken"]`). Readers can swap or leave out any ingredient on their own device; these just become one-tap picks. Only suggest swaps that work at the same amount.
-- Steps: `timer` is minutes and adds a countdown button. `t` is seconds into the source video and adds a "Watch at" link.
-- `notes`: optional `[heading, text]` pairs shown under the method.
+- `groups`: see "Ingredient groups" above. `id` (lowercase, hyphenated, unique) lets steps link to the group. `mix: true` needs an `id` and a step that links to it. `tips` is a list of `[heading, text]` pairs.
+- Ingredient amounts are `[number, "unit"]`. Units the site understands: `g`, `kg`, `ml`, `L`, `oz`, `lb`, `qt`, `cup`, `tbsp`, `tsp`. Any other unit is treated as a countable noun and pluralised (`[2, "small clove"]`, `[2, "can"]`). Use `""` when the item name already carries the noun. Add `"fixed": true` to amounts that should not scale with servings (frying oil).
+- `subs`: optional list of short swap suggestions on an ingredient. Readers can swap or leave out any ingredient on their own device; these just become one-tap picks.
+- `phases`: each has `stage` (`prep`, `cook`, `finish`), optional `name`, and `steps`.
+- Steps: `title` (short, imperative), `text` (max 320 characters, may hold `[[links]]`), optional `tips`, `timer` (minutes, adds pause-able timer controls) and `t` (seconds into the source video, adds a "Watch at" link).
+- `notes`: optional `[heading, text]` pairs shown under the method. Whole-dish only.
 
 ## Changing the site
 
-Plain HTML, CSS and one script; keep it that way. Recipe content is untrusted text: anything from `book.json` is escaped with `esc()` before it joins HTML. Test at 390px and 1280px wide before pushing.
+Plain HTML, CSS and one script; keep it that way. Recipe content is untrusted text: anything from `book.json` is escaped with `esc()` before it joins HTML (`rich()` escapes first, then turns `[[links]]` into buttons). Per-reader state (favorites, units, swaps, timers) lives in `localStorage` through `store`, which tolerates storage being unavailable. Test at 390px and 1280px wide before pushing.

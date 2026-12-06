@@ -12,43 +12,74 @@
   "source": { "name": "Claude" },
   "facts": [["Hands-on", "30 min"], ["Slow cook", "6–8 h low"], ["Keeps", "4 days"]],
   "groups": [
-    { "name": "", "items": [
-      { "item": "ground turkey", "m": [900, "g"], "us": [2, "lb"], "note": "85/15 is juicier; 93/7 works", "subs": ["ground beef", "ground chicken", "half turkey, half Italian sausage"] },
+    { "name": "Base", "id": "base", "items": [
+      { "item": "ground turkey", "m": [900, "g"], "us": [2, "lb"], "note": "85/15 or 93/7", "subs": ["ground beef", "ground chicken", "half turkey, half Italian sausage"] },
       { "item": "vegetable oil", "m": [1, "tbsp"] },
       { "item": "large yellow onion", "m": [1, ""], "note": "diced" },
       { "item": "bell pepper", "m": [1, ""], "note": "diced, any colour", "subs": ["poblano pepper", "2 jalapeños"] },
       { "item": "garlic", "m": [4, "clove"], "note": "minced" },
+      { "item": "tomato paste", "m": [2, "tbsp"] }
+    ], "tips": [
+      ["Which turkey?", "85/15 browns better and stays juicier. 93/7 works fine; buy whichever is on sale."]
+    ]},
+    { "name": "Chili spice mix", "id": "spice-mix", "mix": true, "items": [
       { "item": "chili powder", "m": [3, "tbsp"] },
       { "item": "ground cumin", "m": [1, "tbsp"] },
-      { "item": "smoked paprika", "m": [2, "tsp"], "subs": ["regular paprika", "1 chipotle in adobo, chopped"] },
+      { "item": "smoked paprika", "m": [2, "tsp"], "subs": ["regular paprika"] },
       { "item": "dried oregano", "m": [1, "tsp"] },
-      { "item": "salt", "m": [1.5, "tsp"], "note": "plus more to taste" },
-      { "item": "black pepper", "m": [0.5, "tsp"] },
-      { "item": "tomato paste", "m": [2, "tbsp"] },
+      { "item": "salt", "m": [1.5, "tsp"] },
+      { "item": "black pepper", "m": [0.5, "tsp"] }
+    ], "tips": [
+      ["Want more heat?", "Add ½ tsp cayenne or a pinch of chili flakes to the bowl."]
+    ]},
+    { "name": "For the pot", "id": "pot", "items": [
       { "item": "chicken broth", "m": [240, "ml"], "us": [1, "cup"], "subs": ["beef broth", "water + 1 bouillon cube", "a bottle of beer"] },
       { "item": "crushed tomatoes", "m": [794, "g"], "us": [28, "oz"], "note": "1 large can" },
       { "item": "diced tomatoes or Rotel", "m": [411, "g"], "us": [14.5, "oz"], "note": "1 can, with juice" },
-      { "item": "kidney beans", "m": [2, "can"], "note": "15 oz / 425 g each, drained and rinsed", "subs": ["pinto beans", "black beans"] },
-      { "item": "black beans", "m": [1, "can"], "note": "15 oz / 425 g, drained and rinsed", "subs": ["pinto beans", "kidney beans"] },
+      { "item": "kidney beans", "m": [2, "can"], "note": "15 oz / 425 g each", "subs": ["pinto beans", "black beans"] },
+      { "item": "black beans", "m": [1, "can"], "note": "15 oz / 425 g", "subs": ["pinto beans", "kidney beans"] },
       { "item": "Worcestershire sauce", "m": [1, "tbsp"], "subs": ["soy sauce"] },
-      { "item": "brown sugar", "m": [1, "tbsp"], "subs": ["white sugar", "honey"] },
-      { "item": "apple cider vinegar", "m": [1, "tbsp"], "subs": ["lime juice", "white vinegar"] }
+      { "item": "brown sugar", "m": [1, "tbsp"], "subs": ["white sugar", "honey"] }
+    ]},
+    { "name": "To finish", "id": "finish", "items": [
+      { "item": "apple cider vinegar", "m": [1, "tbsp"], "subs": ["lime juice", "white vinegar"] },
+      { "item": "salt", "note": "to taste" },
+      { "item": "toppings", "note": "cheddar, sour cream, green onion, chips" }
     ]}
   ],
   "phases": [
-    { "name": "", "steps": [
-      { "title": "Brown the turkey hard", "text": "Heat the oil in a large skillet over medium-high. Add the turkey, press it flat and leave it alone for 4–5 minutes until a real brown crust forms, then break it up and cook until no pink remains. Turkey is lean and mild, so this crust is where most of the flavour comes from. Don't skip it or crowd it.", "timer": 10 },
-      { "title": "Soften the vegetables", "text": "Add the onion and pepper and cook until soft, about 5 minutes. Stir in the garlic for the last 30 seconds.", "timer": 5 },
-      { "title": "Bloom the spices", "text": "Stir in the chili powder, cumin, smoked paprika, oregano, salt, pepper and tomato paste. Cook 1–2 minutes, stirring, until the paste darkens and it smells toasty. Spices cooked in fat taste far deeper than spices dumped into liquid.", "timer": 2 },
-      { "title": "Deglaze", "text": "Pour in the broth and scrape up everything stuck to the pan. Tip the whole skillet into the slow cooker." },
-      { "title": "Slow cook", "text": "Add both cans of tomatoes, the beans, Worcestershire and brown sugar. Stir, cover and cook on LOW 6–8 hours or HIGH 3–4 hours. The turkey is already cooked through, so this is about melding and thickening." },
-      { "title": "Finish and adjust", "text": "Stir in the vinegar, which wakes the whole pot up, then taste and add salt until it pops. Too thin? Cook uncovered on HIGH for 30 minutes, or mash some beans against the side and stir." }
+    { "stage": "prep", "steps": [
+      { "title": "Chop the vegetables", "text": "Dice the onion and bell pepper and mince the garlic. Keep the garlic separate; it goes in last." },
+      { "title": "Mix the spices", "text": "Combine everything in the [[spice-mix]] in a small bowl." },
+      { "title": "Open the cans", "text": "Open the tomatoes. Drain and rinse the beans in a colander.", "tips": [
+        ["Why rinse?", "The canning liquid is salty and starchy, and makes the chili taste muddy."]
+      ]}
+    ]},
+    { "stage": "cook", "steps": [
+      { "title": "Brown the turkey hard", "text": "Heat the oil in a large skillet over medium-high. Add the turkey, press it flat and leave it alone until a deep brown crust forms, then break it up and cook until no pink remains.", "timer": 5, "tips": [
+        ["Don't skip the crust", "Turkey is lean and mild, so the browning is where most of the flavour comes from. Don't stir early and don't crowd the pan."]
+      ]},
+      { "title": "Soften the vegetables", "text": "Add the onion and pepper and cook until soft. Stir in the garlic for the last 30 seconds.", "timer": 5 },
+      { "title": "Bloom the spices", "text": "Stir in the [[spice-mix]] and the tomato paste. Cook, stirring, until the paste darkens and it smells toasty.", "timer": 2, "tips": [
+        ["Why bloom?", "Spices cooked briefly in fat taste far deeper than spices dumped into liquid."]
+      ]},
+      { "title": "Deglaze into the slow cooker", "text": "Pour in the broth and scrape up everything stuck to the pan. Tip the whole skillet into the slow cooker." },
+      { "title": "Slow cook", "text": "Add the rest of [[pot|the pot ingredients]]: tomatoes, beans, Worcestershire and brown sugar. Stir, cover and cook on LOW 6–8 hours.", "timer": 360, "tips": [
+        ["In a hurry?", "HIGH for 3–4 hours works. The turkey is already cooked through; this is about melding and thickening."]
+      ]}
+    ]},
+    { "stage": "finish", "steps": [
+      { "title": "Brighten and season", "text": "Stir in the vinegar, taste, and add salt until the flavour pops.", "tips": [
+        ["Too thin?", "Cook uncovered on HIGH for 30 minutes, or mash some beans against the side and stir."]
+      ]},
+      { "title": "Serve", "text": "Ladle into bowls and add [[finish|your toppings]].", "tips": [
+        ["Stretch it", "Serve over rice or with cornbread to make it go further."],
+        ["Cheap flavour boosts", "A spoon of cocoa powder or one chopped chipotle in adobo adds depth for pennies."]
+      ]}
     ]}
   ],
   "notes": [
-    ["Toppings on a budget", "Shredded cheddar, sour cream, sliced green onion, crushed tortilla chips. Stretch it further over rice or with cornbread."],
-    ["Cheap flavour boosts", "A spoon of cocoa powder or one chopped chipotle in adobo adds depth for pennies."],
-    ["Storing", "Cool it within 2 hours and refrigerate in shallow containers. It keeps 4 days in the fridge or 3 months frozen. Reheat to steaming hot, 74 °C / 165 °F."],
-    ["Turkey safety", "Ground turkey must reach 74 °C / 165 °F. Browning it fully before it goes in the slow cooker takes care of that."]
+    ["Storing", "Cool within 2 hours and refrigerate in shallow containers. Keeps 4 days in the fridge or 3 months frozen. Reheat until steaming hot, 74 °C / 165 °F."],
+    ["Turkey safety", "Ground turkey must reach 74 °C / 165 °F. Browning it fully before it goes into the slow cooker takes care of that."]
   ]
 }

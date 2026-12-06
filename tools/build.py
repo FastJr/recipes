@@ -17,6 +17,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MEALS = {"breakfast", "lunch", "dinner", "side", "snack", "dessert", "baking", "drink", "sauce"}
 KINDS = {"family", "personal", "video", "web", "book"}
 RESERVED = {"settings", "sidebar", "customize", "upgrade", "downloads"}
+STAGES = ("prep", "cook", "finish")
+STEP_MAX = 320   # characters of core step text; detail goes into tips
+NOTE_MAX = 48    # characters of an ingredient's inline note
+REF = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]+)?\]\]")
 
 
 def contrast_on_white(hex_colour):
@@ -65,10 +69,27 @@ def check(path, r, problems):
     if r.get("image") and not (ROOT / r["image"]).is_file():
         bad(f"image '{r['image']}' not found")
 
+    group_ids = set()
     for g in r.get("groups") or []:
+        gid = g.get("id")
+        if gid is not None:
+            if not isinstance(gid, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", gid):
+                bad(f"group '{g.get('name')}': id must be lowercase words joined by hyphens")
+            elif gid in group_ids:
+                bad(f"group id '{gid}' is used twice")
+            elif not g.get("name"):
+                bad(f"group '{gid}' has an id but no name to show")
+            group_ids.add(gid)
+        if "mix" in g and not isinstance(g["mix"], bool):
+            bad(f"group '{g.get('name')}': 'mix' must be true or false")
+        if g.get("mix") and not gid:
+            bad(f"group '{g.get('name')}': a mix group needs an 'id' so steps can link to it")
+        check_tips(g.get("tips"), f"group '{g.get('name')}'", bad)
         for i in g.get("items") or []:
             if not i.get("item"):
                 bad(f"an ingredient in '{g.get('name')}' has no 'item'")
+            if len(str(i.get("note", ""))) > NOTE_MAX:
+                bad(f"'{i.get('item')}': note is over {NOTE_MAX} characters; keep it to prep words and move advice into the group's 'tips'")
             for unit_key in ("m", "us"):
                 a = i.get(unit_key)
                 if a is not None and not (isinstance(a, list) and len(a) == 2 and isinstance(a[0], (int, float)) and isinstance(a[1], str)):
@@ -78,12 +99,45 @@ def check(path, r, problems):
             subs = i.get("subs")
             if subs is not None and not (isinstance(subs, list) and all(isinstance(x, str) and x.strip() for x in subs)):
                 bad(f"'{i.get('item')}': 'subs' must be a list of short strings")
-    steps = [s for p in r.get("phases") or [] for s in p.get("steps") or []]
+    phases = r.get("phases") or []
+    stages = [p.get("stage") for p in phases]
+    if any(s not in STAGES for s in stages):
+        bad(f"every phase needs a 'stage' of {list(STAGES)}")
+    elif stages != sorted(set(stages), key=STAGES.index):
+        bad("phases must run prep, cook, finish in that order, each at most once")
+    elif "cook" not in stages:
+        bad("needs a 'cook' phase (give it a 'name' such as 'Assemble' for no-cook recipes)")
+    steps = [s for p in phases for s in p.get("steps") or []]
     if not steps:
         bad("needs at least one step")
     for s in steps:
         if not s.get("title") or not s.get("text"):
             bad("every step needs a 'title' and 'text'")
+        elif len(s["text"]) > STEP_MAX:
+            bad(f"step '{s['title']}': text is over {STEP_MAX} characters; keep the core action and move the why and extras into 'tips'")
+        check_tips(s.get("tips"), f"step '{s.get('title')}'", bad)
+        if s.get("timer") is not None and not (isinstance(s["timer"], (int, float)) and s["timer"] > 0):
+            bad(f"step '{s.get('title')}': timer must be a positive number of minutes")
+
+    # [[group-id]] and [[group-id|words]] links in steps, tips and notes must point at a real group.
+    texts = [s.get("text", "") for s in steps]
+    texts += [t[1] for s in steps for t in (s.get("tips") or []) if isinstance(t, list) and len(t) == 2]
+    texts += [t[1] for g in r.get("groups") or [] for t in (g.get("tips") or []) if isinstance(t, list) and len(t) == 2]
+    texts += [n[1] for n in r.get("notes") or [] if isinstance(n, list) and len(n) == 2]
+    for text in texts:
+        for ref in REF.findall(str(text)):
+            if ref not in group_ids:
+                bad(f"link [[{ref}]] doesn't match any group id")
+    for g in r.get("groups") or []:
+        if g.get("mix") and not any(f"[[{g['id']}" in str(t) for t in texts):
+            bad(f"mix group '{g.get('id')}' is never linked from a step; add a prep step that combines it")
+
+
+def check_tips(tips, where, bad):
+    if tips is None:
+        return
+    if not (isinstance(tips, list) and all(isinstance(t, list) and len(t) == 2 and all(isinstance(x, str) and x.strip() for x in t) for t in tips)):
+        bad(f"{where}: 'tips' must be a list of [\"Short heading\", \"text\"] pairs")
 
 
 def main():
