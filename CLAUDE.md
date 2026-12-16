@@ -20,9 +20,10 @@ These rules are Christian's standing preferences for every recipe. Follow them e
 3. Plan it before writing JSON (see "How a recipe is built" below):
    - which ingredients are combined in real life before they go in, and so become their own named group;
    - which steps are prep, which are cooking, which are finishing;
-   - what is core instruction and what is a tip.
+   - what is core instruction and what is a tip;
+   - which meal categories and tags it gets (see "Categories and tags" below).
 4. Write `recipes/<id>.json` following the schema.
-5. Run `python3 tools/build.py`. It validates every recipe and rewrites `book.json`. Fix anything it reports; don't loosen the checks to get past them.
+5. Run `python3 tools/build.py`. It validates every recipe and rewrites `book.json`, then prints every meal category and tag in use with its count. Fix anything it reports; don't loosen the checks to get past them.
 6. Commit the recipe file and `book.json` together with a message like `Add <recipe title>`, and push to `main`.
    The site updates a minute or so after the push. If the user gave the recipe a title, use it exactly.
 
@@ -55,6 +56,22 @@ These rules are Christian's standing preferences for every recipe. Follow them e
 - Reasons, troubleshooting, variations and make-ahead advice go in the step's `tips` as `["Short question or heading", "text"]`. They show as closed drop-downs inside the step. Group tips work the same way under the ingredient list.
 - Recipe-level `notes` are only for things about the whole dish: storage, food safety, regional terms.
 - Put a `timer` (minutes) on any step with a real wait: browning, simmering, baking, resting, slow cooking. Readers can pause, add a minute and reset, and timers keep running if the page reloads.
+
+## Categories and tags
+
+Every time a recipe is added, decide its categories and tags yourself, including whether it needs a tag (or category) the book doesn't have yet. If Christian names tags, use those, and add others only where they clearly help.
+
+- **Meal categories** (`meal`) are the fixed list below. They drive the home filters and the random-meal buttons, so they stay broad. Add a new one only when a recipe genuinely fits none of them and more recipes like it are likely. That means adding it to `MEALS` in both `tools/build.py` and `assets/app.js` in the same push, and saying so when you report back.
+- **Tags** (`tags`) are free-form, lowercase, at most 24 characters, and must not repeat a meal category. They show on the recipe and as a "Tags" filter row on the home page. Before tagging, run the build (or read its last output) to see the tags already in use, and reuse them. Never add a near-duplicate ("cookie" when "cookies" exists, "make-ahead" for "make ahead").
+- Create a new tag when it names one of:
+  - a family of dishes other recipes are likely to join: `cookies`, `soup`, `pasta`, `tacos`;
+  - a main ingredient people browse by: `chicken`, `turkey`, `raspberry`;
+  - a practical trait: `make ahead`, `slow cooker`, `freezer friendly`, `one pan`, `budget`.
+- Don't tag one-off details (a garnish, a single spice) or things already covered by `kind`, `meal` or the "Under 45 min" filter.
+- Aim for three to six tags per recipe.
+- In the reply after adding a recipe, name the categories and tags it got and point out any that are new to the book, so Christian can veto them.
+
+Readers can also add their own tags from a recipe page ("+ Tag"). Those live in that browser's storage only. If Christian asks to make his own tags permanent, he has to tell you what they are, because you can't read them; then add them to the recipe files as normal.
 
 ## Writing rules
 
@@ -120,6 +137,8 @@ Field notes:
 
 - `id`: lowercase words joined by hyphens, identical to the file name. It is the recipe's URL (`/#sunday-pancakes`), so don't change it once shared.
 - `kind`: `family`, `personal`, `video`, `web` or `book`. A recipe Claude wrote is `personal` with `"source": { "name": "Claude" }`.
+- `makes`: optional plural noun for recipes counted in pieces rather than servings, such as `"cookies"`, `"muffins"` or `"bars"`. The site then shows "Makes 36 cookies" instead of "Serves 36", and `serves` holds the count.
+- `tags`: see "Categories and tags" above.
 - `meal`: one or more of `breakfast`, `lunch`, `dinner`, `side`, `snack`, `dessert`, `baking`, `drink`, `sauce`. These drive the filters and the random-meal buttons, so tag main dishes with the meals they suit.
 - `accent`: optional hex colour that fits the dish (amber for pancakes, deep red for chili, herb green for pesto). It colours the recipe's card edge, plan strip, stage rules, links and step numbers. White text sits on it, so it must be deep enough; the build rejects shades that are too light. The site itself is blue and green, so avoid those for accents unless the dish really is. Leave it out to use the site blue.
 - `time`: minutes. `total` includes waiting (marinating, proving, chilling). "Under 45 min" uses `total`.
@@ -135,4 +154,4 @@ Field notes:
 
 ## Changing the site
 
-Plain HTML, CSS and one script; keep it that way. Recipe content is untrusted text: anything from `book.json` is escaped with `esc()` before it joins HTML (`rich()` escapes first, then turns `[[links]]` into buttons). Per-reader state (favorites, units, swaps, timers) lives in `localStorage` through `store`, which tolerates storage being unavailable. Test at 390px and 1280px wide before pushing.
+Plain HTML, CSS and one script; keep it that way. Recipe content is untrusted text: anything from `book.json` is escaped with `esc()` before it joins HTML (`rich()` escapes first, then turns `[[links]]` into buttons). Per-reader state (favorites, units, swaps, own tags, timers) lives in `localStorage` through `store`, which tolerates storage being unavailable. Test at 390px and 1280px wide before pushing.
