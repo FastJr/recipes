@@ -20,6 +20,7 @@ RESERVED = {"settings", "sidebar", "customize", "upgrade", "downloads"}
 STAGES = ("prep", "cook", "finish")
 STEP_MAX = 320   # characters of core step text; detail goes into tips
 NOTE_MAX = 48    # characters of an ingredient's inline note
+TAG_MAX = 24     # characters of a tag
 REF = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]+)?\]\]")
 
 
@@ -57,6 +58,20 @@ def check(path, r, problems):
         bad(f"meal must be a non-empty list drawn from {sorted(MEALS)}")
     if not isinstance(r.get("serves"), (int, float)) or r.get("serves", 0) <= 0:
         bad("serves must be a positive number")
+    makes = r.get("makes")
+    if makes is not None and not (isinstance(makes, str) and makes.strip()):
+        bad("makes must be a plural noun like \"cookies\" (the site then shows \"Makes 36 cookies\")")
+    tags = r.get("tags", [])
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        bad("tags must be a list of strings")
+    else:
+        for t in tags:
+            if t != t.strip().lower() or "  " in t or not t or len(t) > TAG_MAX:
+                bad(f"tag '{t}' must be lowercase words, at most {TAG_MAX} characters")
+            elif t in MEALS:
+                bad(f"tag '{t}' is already a meal category; put it in 'meal' instead")
+        if len(set(tags)) != len(tags):
+            bad("tags has a duplicate")
     t = r.get("time")
     if t is not None and not (isinstance(t, dict) and isinstance(t.get("total"), (int, float))):
         bad("time must look like {\"active\": 20, \"total\": 45} (minutes)")
@@ -167,6 +182,14 @@ def main():
     out = '{"site":' + json.dumps(site, ensure_ascii=False) + ',\n"recipes":[\n' + lines + "\n]}\n"
     (ROOT / "book.json").write_text(out, encoding="utf-8")
     print(f"Built book.json with {len(recipes)} recipe{'s' if len(recipes) != 1 else ''}.")
+    # The tag vocabulary, so new recipes reuse existing tags rather than near-duplicates.
+    counts = {}
+    for r in recipes:
+        for t in r.get("tags", []):
+            counts[t] = counts.get(t, 0) + 1
+    meals = {m: sum(m in r["meal"] for r in recipes) for m in sorted(MEALS)}
+    print("Meal categories:", ", ".join(f"{m} ({n})" for m, n in meals.items()))
+    print("Tags:", ", ".join(f"{t} ({n})" for t, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))) or "none")
     return 0
 
 

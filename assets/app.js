@@ -25,7 +25,11 @@
   // so they never change the recipe for anyone else.
   const subs = store.get('rb-subs', {});
   let editing = '';       // ingredient key whose swap editor is open, on the current recipe
-  const filt = { q: '', meal: '', kind: '', fav: false, quick: false, sort: 'new' };
+  // Reader's own tags: { recipeId: ["tag", ...] }. Kept in this browser only, like swaps.
+  const myTags = (() => { const t = store.get('rb-mytags', {}); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; })();
+  let tagging = false;    // whether the add-tag editor is open on the current recipe
+  const NO_FILTER = { q: '', meal: '', kind: '', tag: '', fav: false, quick: false };
+  const filt = Object.assign({ sort: 'new' }, NO_FILTER);
   const state = {};       // per-recipe: servings, ticked ingredients, done steps
   // Timers survive reloads: key "recipe:step" -> { rid, n, label, rtitle, dur, end, left, done } (ms).
   // Running: end is set. Paused: end is 0 and left holds what remains. Done: done is true.
@@ -88,7 +92,23 @@
   const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
 
   // ---------- data helpers ----------
-  const hay = (r) => [r.title, r.short, r.kind, (r.meal || []).join(' '), (r.tags || []).join(' '), r.source && r.source.name,
+  // Tags are lowercase words; the book's own tags come first, then any the reader added on this device.
+  const normTag = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 24);
+  const bookTags = (r) => (Array.isArray(r.tags) ? r.tags : []).map(normTag).filter(Boolean);
+  const ownTags = (id) => (Array.isArray(myTags[id]) ? myTags[id] : []).map(normTag).filter(Boolean);
+  const allTags = (r) => [...new Set([...bookTags(r), ...ownTags(r.id)])];
+  // Every tag in use with its recipe count, most used first.
+  const tagCounts = () => {
+    const c = {};
+    book.forEach((r) => allTags(r).forEach((t) => { c[t] = (c[t] || 0) + 1; }));
+    return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  function setOwnTags(id, tags) {
+    const clean = [...new Set(tags.map(normTag).filter(Boolean))].slice(0, 20);
+    if (clean.length) myTags[id] = clean; else delete myTags[id];
+    store.set('rb-mytags', myTags);
+  }
+  const hay = (r) => [r.title, r.short, r.kind, (r.meal || []).join(' '), allTags(r).join(' '), r.source && r.source.name,
     ...(r.groups || []).flatMap((g) => g.items.map((i) => i.item))].join(' ').toLowerCase();
   const kindLine = (r) => (KINDS[r.kind] || 'Recipe') + (r.source && r.source.name ? ' · ' + r.source.name : '');
   const st = (id) => state[id] || (state[id] = { serves: null, got: new Set(), done: new Set() });
@@ -135,6 +155,7 @@
     const out = book.filter((r) =>
       (!term || term.split(/\s+/).every((w) => hay(r).includes(w))) &&
       (!filt.meal || (r.meal || []).includes(filt.meal)) &&
+      (!filt.tag || allTags(r).includes(filt.tag)) &&
       (!filt.kind || r.kind === filt.kind) &&
       (!filt.fav || favs.has(r.id)) &&
       (!filt.quick || (r.time && r.time.total <= QUICK)));
@@ -186,6 +207,7 @@
       `<button type="button" class="chip" data-${attr}="${val}" aria-pressed="${on}">${esc(label)}${count != null ? ` <small>${count}</small>` : ''}</button>`;
     const kinds = Object.keys(KINDS).filter((k) => book.some((r) => r.kind === k));
     const hasQuick = book.some((r) => r.time && r.time.total <= QUICK);
+    const tags = tagCounts();
     const kept = [...el.querySelectorAll('.frow')].map((row) => row.scrollLeft);
     el.innerHTML =
       '<div class="frow">' +
@@ -199,7 +221,8 @@
         <option value="new"${filt.sort === 'new' ? ' selected' : ''}>Newest first</option>
         <option value="az"${filt.sort === 'az' ? ' selected' : ''}>A to Z</option>
         <option value="quick"${filt.sort === 'quick' ? ' selected' : ''}>Quickest first</option>
-      </select></div>`;
+      </select></div>` +
+      (tags.length ? `<div class="frow tagrow"><span class="flab" aria-hidden="true">Tags</span>${tags.map(([t, c]) => chip('tagf', esc(t), t, filt.tag === t, c)).join('')}</div>` : '');
     el.querySelectorAll('.frow').forEach((row, i) => { row.scrollLeft = kept[i] || 0; });
   }
 
@@ -225,7 +248,7 @@
     const list = $('#list'), count = $('#count');
     if (!list) return;
     const found = matches();
-    const filtered = filt.q.trim() || filt.meal || filt.kind || filt.fav || filt.quick;
+    const filtered = filt.q.trim() || filt.meal || filt.tag || filt.kind || filt.fav || filt.quick;
     count.textContent = !book.length ? '' : filtered
       ? `${found.length} of ${book.length} ${book.length === 1 ? 'recipe' : 'recipes'}`
       : `${book.length} ${book.length === 1 ? 'recipe' : 'recipes'}`;
@@ -253,7 +276,9 @@
     const video = r.source && r.source.video ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(r.source.video) : '';
     const sizes = [...new Set([base / 2, base, base * 1.5, base * 2].map(Math.round))].filter((n) => n > 0);
     const t = r.time || {};
-    const facts = [['Serves', String(serves)], ...(r.facts || (t.total == null ? [] : t.active == null || t.active === t.total ? [['Time', mins(t.total)]] : [['Hands-on', mins(t.active)], ['Total', mins(t.total)]]))];
+    const makes = typeof r.makes === 'string' && r.makes.trim() ? r.makes.trim() : '';
+    const sizeLab = makes ? 'Makes' : 'Serves';
+    const facts = [[sizeLab, makes ? `${serves} ${makes}` : String(serves)], ...(r.facts || (t.total == null ? [] : t.active == null || t.active === t.total ? [['Time', mins(t.total)]] : [['Hands-on', mins(t.active)], ['Total', mins(t.total)]]))];
     const meal = (r.meal || [])[0];
     const swapCount = (r.groups || []).reduce((c, g, gi) => c + g.items.filter((i, ii) => subOf(r.id, gi + '-' + ii, i.item)).length, 0);
     let n = 0;
@@ -266,7 +291,7 @@
         <p class="sum">${esc(r.short)}</p>
         ${r.story ? `<p class="story">${esc(r.story)}</p>` : ''}
         <p class="src">${sourceLine(r)}</p>
-        <div class="tags">${[...(r.meal || []), ...(r.tags || [])].map((x) => `<a href="#" data-tag="${esc(x)}">${esc(x)}</a>`).join('')}</div>
+        ${tagsHtml(r)}
         <div class="acts">
           <button type="button" class="btn line" data-fav="${esc(r.id)}" aria-pressed="${favs.has(r.id)}">${favs.has(r.id) ? 'Favorited' : 'Favorite'}</button>
           <button type="button" class="btn line" data-copy="link">Copy link</button>
@@ -282,7 +307,7 @@
     <section class="band"><div class="wrap cols">
       <aside class="ing" aria-label="Ingredients">
         <div class="ctl">
-          <div><span class="lab" id="l-s">Serves</span><div class="seg" role="group" aria-labelledby="l-s">${sizes.map((v) => `<button type="button" data-serve="${v}" aria-pressed="${v === serves}">${v}</button>`).join('')}</div></div>
+          <div><span class="lab" id="l-s">${sizeLab}</span><div class="seg" role="group" aria-labelledby="l-s">${sizes.map((v) => `<button type="button" data-serve="${v}" aria-pressed="${v === serves}">${v}</button>`).join('')}</div></div>
           <div><span class="lab" id="l-u">Units</span><div class="seg" role="group" aria-labelledby="l-u"><button type="button" data-units="m" aria-pressed="${units === 'm'}">Metric</button><button type="button" data-units="us" aria-pressed="${units === 'us'}">US</button></div></div>
         </div>
         ${r.estNote ? `<p class="est">${esc(r.estNote)}</p>` : ''}
@@ -316,6 +341,31 @@
       ${meal ? `<button type="button" class="btn line" data-rand="${meal}">Another ${esc(meal)}</button>` : ''}
       <button type="button" class="btn line" data-rand="">Surprise me</button></section>` : ''}`;
     paintTimers();
+  }
+
+  // Meal categories, the book's tags, then the reader's own tags (removable), and the add-tag editor.
+  function tagsHtml(r) {
+    const own = ownTags(r.id).filter((t) => !bookTags(r).includes(t));
+    const link = (attr, x) => `<a href="#" data-${attr}="${esc(x)}">${esc(x)}</a>`;
+    const used = allTags(r);
+    const ideas = tagCounts().map(([t]) => t).filter((t) => !used.includes(t)).slice(0, 10);
+    return `<div class="tags">${(r.meal || []).map((x) => link('tagmeal', x)).join('')}${bookTags(r).map((x) => link('tag', x)).join('')}${own.map((x) =>
+      `<span class="mytag">${link('tag', x)}<button type="button" data-untag="${esc(x)}" aria-label="Remove tag ${esc(x)}">×</button></span>`).join('')}<button type="button" class="addtag" data-tag-add="1" aria-expanded="${tagging}">+ Tag</button></div>
+      ${tagging ? `<div class="tag-ed">
+        <label for="tg-in">Add a tag</label>
+        <div class="tag-in"><input id="tg-in" type="text" autocomplete="off" maxlength="24" placeholder="e.g. holiday"><button type="button" class="btn go" data-tag-save="1">Add</button></div>
+        ${ideas.length ? `<div class="ideas" aria-label="Tags already in the book">${ideas.map((x) => `<button type="button" class="chip" data-tag-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+        <p class="hint">Your tags are saved on this device only and work in the home page tag filter. To add one to the book for everyone, ask Claude.</p>
+        <button type="button" class="btn line" data-tag-done="1">Done</button>
+      </div>` : ''}`;
+  }
+
+  function addOwnTag(r, t) {
+    t = normTag(t);
+    const f = $('#tg-in');
+    if (!t) { if (f) { f.focus(); f.setAttribute('aria-invalid', 'true'); } return; }
+    if (!allTags(r).includes(t)) setOwnTags(r.id, [...ownTags(r.id), t]);
+    redraw(r, '#tg-in');
   }
 
   // The inline form under an ingredient for swapping it or leaving it out.
@@ -364,7 +414,7 @@
 
   function shoppingList(r) {
     const s = st(r.id), k = (s.serves || r.serves || 4) / (r.serves || 4);
-    const lines = [`${r.title} (serves ${s.serves || r.serves || 4})`];
+    const lines = [`${r.title} (${typeof r.makes === 'string' && r.makes.trim() ? 'makes ' + (s.serves || r.serves || 4) + ' ' + r.makes.trim() : 'serves ' + (s.serves || r.serves || 4)})`];
     (r.groups || []).forEach((g, gi) => {
       lines.push('', g.name || 'Ingredients');
       g.items.forEach((i, ii) => {
@@ -552,6 +602,7 @@
   function route(restore) {
     const r = current();
     editing = '';
+    tagging = false;
     hideBack();
     if (r) {
       drawRecipe(r);
@@ -569,8 +620,14 @@
   }
 
   document.addEventListener('click', async (e) => {
-    const tag = e.target.closest('[data-tag]');
-    if (tag) { e.preventDefault(); Object.assign(filt, { q: tag.dataset.tag, meal: '', kind: '', fav: false, quick: false }); q.value = filt.q; location.hash = ''; return; }
+    const tag = e.target.closest('[data-tag],[data-tagmeal]');
+    if (tag) {
+      e.preventDefault();
+      Object.assign(filt, NO_FILTER, tag.dataset.tagmeal ? { meal: tag.dataset.tagmeal } : { tag: tag.dataset.tag });
+      q.value = '';
+      if (current()) location.hash = ''; else { drawFilters(); drawList(); }
+      return;
+    }
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset, r = current();
@@ -587,6 +644,12 @@
     else if (d.swapCancel && r) { const key = editing; editing = ''; redraw(r, `[data-swap="${key}"]`); }
     else if (d.swapClear && r) { delete subs[r.id]; store.set('rb-subs', subs); editing = ''; redraw(r, '.ing'); }
     else if (d.meal != null) { filt.meal = d.meal; drawFilters(); drawList(); }
+    else if (d.tagf != null) { filt.tag = filt.tag === d.tagf ? '' : d.tagf; drawFilters(); drawList(); }
+    else if (d.tagAdd && r) { tagging = !tagging; redraw(r, tagging ? '#tg-in' : '[data-tag-add]'); }
+    else if (d.tagSave && r) addOwnTag(r, ($('#tg-in') || {}).value);
+    else if (d.tagPick && r) addOwnTag(r, d.tagPick);
+    else if (d.tagDone && r) { tagging = false; redraw(r, '[data-tag-add]'); }
+    else if (d.untag && r) { setOwnTags(r.id, ownTags(r.id).filter((t) => t !== d.untag)); redraw(r, '[data-tag-add]'); }
     else if (d.kind != null) { filt.kind = filt.kind === d.kind ? '' : d.kind; drawFilters(); drawList(); }
     else if (d.quick) { filt.quick = !filt.quick; drawFilters(); drawList(); }
     else if (d.fav === '1') { filt.fav = !filt.fav; drawFilters(); drawList(); }
@@ -595,7 +658,7 @@
       saveFavs();
       if (r) drawRecipe(r); else { drawFilters(); drawList(); }
     }
-    else if (d.clear) { Object.assign(filt, { q: '', meal: '', kind: '', fav: false, quick: false }); q.value = ''; drawFilters(); drawList(); }
+    else if (d.clear) { Object.assign(filt, NO_FILTER); q.value = ''; drawFilters(); drawList(); }
     else if (d.serve && r) { st(r.id).serves = +d.serve; drawRecipe(r); }
     else if (d.units && r) { units = d.units; store.set('rb-units', units); drawRecipe(r); }
     else if (d.copy && r) {
@@ -626,6 +689,13 @@
 
   // Enter saves a swap, Escape closes the editor.
   document.addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('.tag-ed')) {
+      const r = current();
+      if (!r) return;
+      if (e.key === 'Enter' && e.target.id === 'tg-in') { e.preventDefault(); addOwnTag(r, e.target.value); }
+      else if (e.key === 'Escape') { tagging = false; redraw(r, '[data-tag-add]'); }
+      return;
+    }
     if (!e.target.closest || !e.target.closest('.swap-ed')) return;
     const r = current();
     if (!r || !editing) return;
