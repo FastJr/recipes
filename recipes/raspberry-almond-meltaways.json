@@ -1,0 +1,61 @@
+{
+  "id": "raspberry-almond-meltaways",
+  "title": "Raspberry Almond Meltaways",
+  "short": "Buttery almond thumbprint cookies filled with raspberry jam and drizzled with almond glaze. The dough needs about 4 hours in the fridge first.",
+  "added": "2026-12-16",
+  "kind": "web",
+  "meal": ["dessert", "baking"],
+  "tags": ["cookies", "raspberry", "almond", "make ahead"],
+  "accent": "#9f1239",
+  "serves": 36,
+  "makes": "cookies",
+  "time": { "active": 40, "total": 345 },
+  "source": {
+    "name": "Katie, Made to Be a Momma",
+    "url": "https://www.madetobeamomma.com/raspberry-almond-meltaways/"
+  },
+  "estNote": "Cup and spoon amounts are from the printed recipe. Gram weights, the yield (about 3 dozen), sheet spacing and jam per cookie are estimates.",
+  "facts": [["Hands-on", "About 40 min"], ["Chill", "4 h"], ["Total", "About 5¾ h"]],
+  "groups": [
+    { "name": "Cookie dough", "id": "cookie-dough", "items": [
+      { "item": "butter", "m": [227, "g"], "us": [1, "cup"], "note": "softened" },
+      { "item": "granulated sugar", "m": [133, "g"], "us": [0.667, "cup"] },
+      { "item": "vanilla extract", "m": [1, "tsp"] },
+      { "item": "almond extract", "m": [0.5, "tsp"] },
+      { "item": "all-purpose flour", "m": [250, "g"], "us": [2, "cup"] }
+    ], "tips": [["How soft should the butter be?", "Soft enough that a finger leaves a dent without sinking through, about an hour out of the fridge. Greasy, half-melted butter makes the cookies spread."]] },
+    { "name": "Filling", "id": "filling", "items": [
+      { "item": "raspberry jam", "m": [160, "g"], "us": [0.5, "cup"], "note": "or jelly", "subs": ["seedless raspberry jam", "apricot jam", "strawberry jam"] }
+    ]},
+    { "name": "Almond glaze", "id": "glaze", "mix": true, "items": [
+      { "item": "confectioners' sugar", "m": [120, "g"], "us": [1, "cup"], "note": "powdered sugar" },
+      { "item": "milk", "m": [1, "tbsp"], "subs": ["cream", "water"] },
+      { "item": "almond extract", "m": [1, "tsp"], "subs": ["vanilla extract"] }
+    ]}
+  ],
+  "phases": [
+    { "stage": "prep", "steps": [
+      { "title": "Cream the butter", "text": "Beat the butter on high speed until creamy, then beat in the sugar, vanilla and almond extract." },
+      { "title": "Add the flour", "text": "Turn the mixer to low and add the flour a little at a time, mixing until a soft [[cookie-dough|dough]] comes together." },
+      { "title": "Chill the dough", "text": "Press the dough into a bowl, cover it and refrigerate until firm, about 4 hours.", "timer": 240,
+        "tips": [["Make ahead", "Covered, the dough keeps in the fridge for up to 3 days. Let very firm dough sit out about 10 minutes before rolling."]] },
+      { "title": "Shape and fill", "text": "Heat the oven to 175°C (350°F). Roll level tablespoons of dough into balls and set them about 5 cm (2 in) apart on a baking sheet. Press a dent into each with your thumb or the end of a wooden spoon, smooth any cracks and fill with [[filling|jam]].",
+        "tips": [["Dough cracking?", "It's still too cold. Give it a few minutes on the counter, then smooth the edges with a fingertip so the jam stays in."], ["How much jam?", "About ½ teaspoon each, level with the rim. Overfilled jam bubbles over in the oven."]] }
+    ]},
+    { "stage": "cook", "steps": [
+      { "title": "Bake", "text": "Bake for 13–15 minutes, until the edges are just starting to turn golden.", "timer": 13,
+        "tips": [["More than one sheet?", "Bake one sheet at a time on the middle rack, and let the sheet cool before loading the next batch so the dough doesn't start melting early."]] },
+      { "title": "Rest on the sheet", "text": "Leave the cookies on the sheet for 5 minutes, then move them to a wire rack.", "timer": 5 },
+      { "title": "Cool completely", "text": "Let the cookies cool on the rack for at least 30 minutes before glazing.", "timer": 30,
+        "tips": [["Why wait?", "Glaze on warm cookies melts and runs off instead of setting in lines."]] }
+    ]},
+    { "stage": "finish", "steps": [
+      { "title": "Mix the glaze", "text": "Stir the [[glaze]] together in a small bowl until smooth. Thin it with a few drops more milk, or thicken it with more confectioners' sugar, until it falls from a spoon in a ribbon." },
+      { "title": "Drizzle and set", "text": "Drizzle the glaze over the cooled cookies and leave them until it sets.",
+        "tips": [["Neater lines", "Spoon the glaze into a zip-top bag, snip a tiny corner and pipe it back and forth over the cookies."]] }
+    ]}
+  ],
+  "notes": [
+    ["Storage", "Once the glaze has set, keep them airtight at room temperature for up to 5 days, with parchment between layers. Unglazed cookies freeze for up to 3 months; glaze them after thawing."]
+  ]
+}
