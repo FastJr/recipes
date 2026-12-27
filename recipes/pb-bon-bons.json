@@ -1,0 +1,47 @@
+{
+  "id": "pb-bon-bons",
+  "title": "PB Bon Bons",
+  "short": "No-bake peanut butter balls made with vanilla frosting and graham cracker crumbs, dipped in melted chocolate frosting. Plan for an hour of chilling and about 6 hours to set.",
+  "added": "2026-12-27",
+  "kind": "family",
+  "meal": ["dessert", "snack"],
+  "tags": ["candy", "peanut butter", "chocolate", "no bake", "holiday"],
+  "accent": "#78350f",
+  "serves": 50,
+  "makes": "bon bons",
+  "time": { "active": 45, "total": 465 },
+  "source": { "name": "Family recipe card", "title": "Peanut butter bon-bons" },
+  "estNote": "Every amount is from the card, which says it makes 48–52. Gram conversions, can sizes and the melting time are estimates.",
+  "facts": [["Hands-on", "About 45 min"], ["Chill", "1 h"], ["Set", "About 6 h"]],
+  "groups": [
+    { "name": "Peanut butter filling", "id": "filling", "mix": true, "items": [
+      { "item": "Pillsbury ready-to-spread vanilla frosting", "m": [1, "can"], "note": "about 16 oz" },
+      { "item": "peanut butter", "m": [258, "g"], "us": [1, "cup"], "subs": ["crunchy peanut butter"] },
+      { "item": "margarine", "m": [57, "g"], "us": [0.25, "cup"], "note": "soft", "subs": ["butter"] },
+      { "item": "graham cracker crumbs", "m": [170, "g"], "us": [2, "cup"] }
+    ], "tips": [["Too sticky to roll?", "Chill the mixture for 15 minutes, or work in a spoonful more graham crumbs. Slightly damp hands help too."]] },
+    { "name": "Chocolate coating", "id": "coating", "items": [
+      { "item": "chocolate frosting", "m": [1, "can"], "note": "about 16 oz" }
+    ], "tips": [["Want a firmer shell?", "Melted frosting sets soft. For a snappier coating, melt 340 g (2 cups) chocolate chips with 1 tbsp shortening instead."]] }
+  ],
+  "phases": [
+    { "stage": "prep", "steps": [
+      { "title": "Mix the filling", "text": "Combine everything in the [[filling]] in a large bowl until evenly mixed." },
+      { "title": "Roll into balls", "text": "Roll the mixture into 2.5 cm (1 in) balls and set them on a parchment-lined baking sheet." },
+      { "title": "Chill", "text": "Refrigerate the balls for 1 hour, until firm.", "timer": 60 }
+    ]},
+    { "stage": "cook", "steps": [
+      { "title": "Melt the frosting", "text": "Melt the [[coating|chocolate frosting]] in a small saucepan over low heat, stirring, until it's smooth and runny.", "timer": 3,
+        "tips": [["Microwave instead", "Scoop it into a microwave-safe bowl and heat in 15-second bursts, stirring between each."]] },
+      { "title": "Dip", "text": "Dip each chilled ball in the melted frosting, let the extra drip off and set it back on the parchment.",
+        "tips": [["Neater dipping", "Spear each ball with a toothpick, or balance it on a fork, to dip. Rewarm the frosting briefly if it starts to thicken."], ["Keep them cold", "Dip a few at a time and leave the rest in the fridge so they don't soften and fall apart."]] }
+    ]},
+    { "stage": "finish", "steps": [
+      { "title": "Let them set", "text": "Leave the bon bons at room temperature for about 6 hours, until the coating is set.", "timer": 360 }
+    ]}
+  ],
+  "notes": [
+    ["Storage", "Keep airtight in a cool spot or the fridge for up to 2 weeks, with parchment between layers, or freeze for up to 3 months."],
+    ["Allergy", "Contains peanuts and wheat (graham crackers)."]
+  ]
+}
