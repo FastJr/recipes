@@ -1,0 +1,300 @@
+{
+  "id": "memes-mac",
+  "title": "Memé's Mac",
+  "short": "Old-school baked macaroni and cheese: elbows in a creamy cheddar sauce with a little onion, topped with bread crumbs and baked until bubbly.",
+  "added": "2026-12-27",
+  "kind": "family",
+  "meal": [
+    "dinner",
+    "side",
+    "lunch"
+  ],
+  "tags": [
+    "pasta",
+    "cheese",
+    "casserole",
+    "budget",
+    "make ahead"
+  ],
+  "accent": "#b45309",
+  "serves": 6,
+  "time": {
+    "active": 25,
+    "total": 60
+  },
+  "source": {
+    "name": "Memé",
+    "title": "Prince Pasta macaroni & cheese box recipe"
+  },
+  "estNote": "All cup, spoon and ounce amounts are from the Prince Pasta box. Gram and millilitre conversions, the dish size for a doubled batch and the make-ahead timing are estimates. The box says it serves 4–6.",
+  "facts": [
+    [
+      "Hands-on",
+      "25 min"
+    ],
+    [
+      "Bake",
+      "30 min"
+    ],
+    [
+      "Total",
+      "About 1 h"
+    ]
+  ],
+  "groups": [
+    {
+      "name": "Pasta",
+      "id": "pasta",
+      "items": [
+        {
+          "item": "elbow macaroni",
+          "m": [
+            227,
+            "g"
+          ],
+          "us": [
+            8,
+            "oz"
+          ],
+          "note": "½ box, uncooked",
+          "subs": [
+            "cavatappi",
+            "small shells"
+          ]
+        },
+        {
+          "item": "water",
+          "m": [
+            2.8,
+            "L"
+          ],
+          "us": [
+            3,
+            "qt"
+          ],
+          "note": "for boiling"
+        },
+        {
+          "item": "salt",
+          "m": [
+            2,
+            "tsp"
+          ],
+          "note": "for the water, optional"
+        }
+      ]
+    },
+    {
+      "name": "Cheese sauce",
+      "id": "cheese-sauce",
+      "items": [
+        {
+          "item": "butter",
+          "m": [
+            3,
+            "tbsp"
+          ],
+          "subs": [
+            "margarine"
+          ]
+        },
+        {
+          "item": "all-purpose flour",
+          "m": [
+            3,
+            "tbsp"
+          ]
+        },
+        {
+          "item": "milk",
+          "m": [
+            600,
+            "ml"
+          ],
+          "us": [
+            2.5,
+            "cup"
+          ],
+          "subs": [
+            "whole milk",
+            "2% milk"
+          ]
+        },
+        {
+          "item": "salt",
+          "m": [
+            0.5,
+            "tsp"
+          ]
+        },
+        {
+          "item": "pepper",
+          "m": [
+            0.125,
+            "tsp"
+          ]
+        },
+        {
+          "item": "onion",
+          "m": [
+            40,
+            "g"
+          ],
+          "us": [
+            0.25,
+            "cup"
+          ],
+          "note": "minced"
+        },
+        {
+          "item": "cheddar cheese",
+          "m": [
+            227,
+            "g"
+          ],
+          "us": [
+            2,
+            "cup"
+          ],
+          "note": "shredded (8 oz)",
+          "subs": [
+            "sharp cheddar",
+            "half cheddar, half Monterey Jack"
+          ]
+        }
+      ],
+      "tips": [
+        [
+          "Bag or block?",
+          "Cheese shredded off a block melts smoother. Bagged shreds are coated in starch to stop clumping, which can make the sauce a little grainy."
+        ],
+        [
+          "Want the onion milder?",
+          "Soften it in the melted butter for 2–3 minutes before adding the flour. It still works raw: it softens as the dish bakes."
+        ]
+      ]
+    },
+    {
+      "name": "Topping",
+      "id": "topping",
+      "items": [
+        {
+          "item": "bread crumbs",
+          "m": [
+            55,
+            "g"
+          ],
+          "us": [
+            0.5,
+            "cup"
+          ],
+          "subs": [
+            "panko",
+            "crushed Ritz crackers"
+          ]
+        },
+        {
+          "item": "butter or cooking spray",
+          "m": [
+            1,
+            "tsp"
+          ],
+          "note": "to grease the dish"
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "stage": "prep",
+      "steps": [
+        {
+          "title": "Heat the oven",
+          "text": "Heat the oven to 175°C (350°F) and grease a 2-quart (2 L) baking dish.",
+          "tips": [
+            [
+              "Doubling it?",
+              "The box says the recipe may be doubled. Use a full 1 lb box of macaroni and a 9×13-inch (23×33 cm) dish, and check it at 30 minutes; it may need 5–10 more."
+            ]
+          ]
+        },
+        {
+          "title": "Prep the sauce add-ins",
+          "text": "Mince the onion and shred the cheese so they're ready when the sauce thickens."
+        }
+      ]
+    },
+    {
+      "stage": "cook",
+      "steps": [
+        {
+          "title": "Boil the pasta",
+          "text": "Bring the water to a rapid boil and add the salt. Stir in the macaroni, return to a boil and cook uncovered, stirring now and then, for 6–8 minutes. Drain well.",
+          "timer": 6,
+          "tips": [
+            [
+              "How long?",
+              "The box gives 6 minutes for al dente, 7 for firm and 8 for tender. Because this bakes for another 30 minutes, 6 keeps the elbows from going soft."
+            ]
+          ]
+        },
+        {
+          "title": "Start the sauce",
+          "text": "Melt the butter in a medium saucepan over medium heat, then stir in the flour until smooth."
+        },
+        {
+          "title": "Add the milk",
+          "text": "Pour in the milk a little at a time, stirring as you go. Keep stirring over medium heat until the sauce thickens enough to coat a spoon.",
+          "timer": 8,
+          "tips": [
+            [
+              "Lumps?",
+              "Add the milk slowly at first and whisk each splash in before the next. If lumps form anyway, whisk hard or press the sauce through a sieve."
+            ]
+          ]
+        },
+        {
+          "title": "Season and add the cheese",
+          "text": "Stir in the salt and pepper, then the onion and cheese. Stir until the cheese has melted into a smooth [[cheese-sauce]].",
+          "tips": [
+            [
+              "Grainy sauce?",
+              "Turn the heat to low, or off, before adding the cheese. Boiling cheese sauce makes it split and turn gritty."
+            ]
+          ]
+        },
+        {
+          "title": "Combine",
+          "text": "Stir the cheese sauce into the drained [[pasta]] and spoon it into the greased dish. Sprinkle the [[topping|bread crumbs]] evenly over the top.",
+          "tips": [
+            [
+              "Make ahead",
+              "Assemble without the crumbs, cover and refrigerate for up to 1 day. Add the crumbs just before baking and give it 10–15 extra minutes, until hot in the middle."
+            ]
+          ]
+        },
+        {
+          "title": "Bake",
+          "text": "Bake uncovered for 30 minutes, until bubbling at the edges and the crumbs are golden.",
+          "timer": 30
+        }
+      ]
+    },
+    {
+      "stage": "finish",
+      "steps": [
+        {
+          "title": "Rest and serve",
+          "text": "Let it stand for 5 minutes so the sauce settles, then serve.",
+          "timer": 5
+        }
+      ]
+    }
+  ],
+  "notes": [
+    [
+      "Storage",
+      "Refrigerate leftovers within 2 hours and eat within 3–4 days. Reheat until hot all the way through, 74°C (165°F), with a splash of milk to loosen it."
+    ]
+  ]
+}
